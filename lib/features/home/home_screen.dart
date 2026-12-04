@@ -4,6 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../data/models/vocabulary_word.dart';
 import '../../data/services/collection_preferences.dart';
 import '../../data/services/vocabulary_repository.dart';
+import '../../data/services/widget_service.dart';
 import '../../shared/widgets/leaf_balance_badge.dart';
 import '../practice/word_practice_card.dart';
 import '../settings/settings_screen.dart';
@@ -26,7 +27,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _wordsFuture = VocabularyRepository().loadSelectedWords();
+    _wordsFuture = _loadWordsAndSyncWidget();
   }
 
   Future<void> _openSettings() async {
@@ -55,7 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (changed) {
         setState(() {
           _isPracticing = false;
-          _wordsFuture = VocabularyRepository().loadSelectedWords();
+          _wordsFuture = _loadWordsAndSyncWidget();
         });
       }
     } catch (_) {
@@ -69,6 +70,20 @@ class _HomeScreenState extends State<HomeScreen> {
     } finally {
       _openingSettings = false;
     }
+  }
+
+  Future<List<VocabularyWord>> _loadWordsAndSyncWidget() async {
+    final words = await VocabularyRepository().loadSelectedWords();
+
+    if (words.isNotEmpty) {
+      try {
+        await WidgetService.updateDailyWord(selectTodaysWord(words));
+      } catch (error) {
+        debugPrint('Widget update failed: $error');
+      }
+    }
+
+    return words;
   }
 
   VocabularyWord selectTodaysWord(List<VocabularyWord> words) {
