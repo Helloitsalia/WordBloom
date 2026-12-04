@@ -8,7 +8,7 @@ class WidgetService {
 
     await HomeWidget.saveWidgetData<String>(
       'daily_word_details',
-      '${word.cefrLevel} · ${word.partOfSpeech}',
+      '${word.cefrLevel} \u00B7 ${word.partOfSpeech}',
     );
 
     await HomeWidget.saveWidgetData<String>(
