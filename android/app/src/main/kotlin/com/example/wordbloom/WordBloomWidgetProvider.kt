@@ -38,9 +38,51 @@ class WordBloomWidgetProvider : HomeWidgetProvider() {
                 "Open WordBloom to discover your word."
             )
 
+            val background = widgetData.getInt(
+                "widget_background",
+                0xFFDCE7D6.toInt()
+            )
+
+            val foreground = widgetData.getInt(
+                "widget_foreground",
+                0xFF365A48.toInt()
+            )
+
+            val accent = widgetData.getInt(
+                "widget_accent",
+                0xFF70896A.toInt()
+            )
+
+            val backgroundResource = when (background) {
+                0xFFDCE7D6.toInt() -> R.drawable.widget_original_bloom
+                0xFF302820.toInt() -> R.drawable.widget_dark_academia
+                0xFFF3DFE5.toInt() -> R.drawable.widget_cherry_blossom
+                0xFF202B3B.toInt() -> R.drawable.widget_midnight_library
+                0xFFEDE1C8.toInt() -> R.drawable.widget_vintage_paper
+                0xFFF1F1EF.toInt() -> R.drawable.widget_minimalist
+                0xFF29234D.toInt() -> R.drawable.widget_starry_night
+                0xFFFFDBA5.toInt() -> R.drawable.widget_honey_bear
+                0xFFC8DFCF.toInt() -> R.drawable.widget_little_owl
+                0xFFDFD0FA.toInt() -> R.drawable.widget_dragon_tales
+                0xFFF8D5E4.toInt() -> R.drawable.widget_flower_field
+                0xFFBCDDF8.toInt() -> R.drawable.widget_cosmic_candy
+                else -> R.drawable.widget_original_bloom
+            }
+
+            views.setInt(
+                R.id.widget_root,
+                "setBackgroundResource",
+                backgroundResource
+            )
+
             views.setTextViewText(R.id.widget_word, word)
             views.setTextViewText(R.id.widget_word_details, details)
             views.setTextViewText(R.id.widget_definition, definition)
+
+            views.setTextColor(R.id.widget_brand, accent)
+            views.setTextColor(R.id.widget_word, foreground)
+            views.setTextColor(R.id.widget_word_details, foreground)
+            views.setTextColor(R.id.widget_definition, foreground)
 
             val intent = Intent(context, MainActivity::class.java)
 
