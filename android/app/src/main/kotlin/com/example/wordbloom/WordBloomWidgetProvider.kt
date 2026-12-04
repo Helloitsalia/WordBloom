@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetProvider
+import android.view.View
 
 class WordBloomWidgetProvider : HomeWidgetProvider() {
 
@@ -74,6 +75,23 @@ class WordBloomWidgetProvider : HomeWidgetProvider() {
                 "setBackgroundResource",
                 backgroundResource
             )
+
+            if (background == 0xFF29234D.toInt()) {
+    views.setImageViewResource(
+        R.id.widget_decoration,
+        R.drawable.widget_decor_starry_night
+    )
+
+    views.setViewVisibility(
+        R.id.widget_decoration,
+        View.VISIBLE
+    )
+} else {
+    views.setViewVisibility(
+        R.id.widget_decoration,
+        View.GONE
+    )
+}
 
             views.setTextViewText(R.id.widget_word, word)
             views.setTextViewText(R.id.widget_word_details, details)
