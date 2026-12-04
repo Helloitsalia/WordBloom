@@ -37,7 +37,6 @@ class _SavedScreenState extends State<SavedScreen> {
                     child: Text('Could not load saved words.'),
                   );
                 }
-
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }

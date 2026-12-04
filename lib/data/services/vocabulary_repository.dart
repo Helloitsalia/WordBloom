@@ -15,7 +15,22 @@ class VocabularyRepository {
 
   static const String _databaseFilename = 'wordbloom_content_v1.db';
 
-  Future<List<VocabularyWord>> loadWords() async {
+  static Future<List<VocabularyWord>>? _wordsFuture;
+
+  Future<List<VocabularyWord>> loadWords() {
+    return _wordsFuture ??= _loadWordsWithRetry();
+  }
+
+  Future<List<VocabularyWord>> _loadWordsWithRetry() async {
+    try {
+      return await _loadWordsFromSources();
+    } catch (_) {
+      _wordsFuture = null;
+      rethrow;
+    }
+  }
+
+  Future<List<VocabularyWord>> _loadWordsFromSources() async {
     final databasePath = p.join(await getDatabasesPath(), _databaseFilename);
 
     final databaseFile = File(databasePath);
@@ -31,7 +46,11 @@ class VocabularyRepository {
       await databaseFile.writeAsBytes(bytes, flush: true);
     }
 
-    final database = await openDatabase(databasePath, readOnly: true);
+    final database = await openDatabase(
+      databasePath,
+      readOnly: true,
+      singleInstance: false,
+    );
 
     final words = <VocabularyWord>[];
     final loadedIds = <String>{};
@@ -91,6 +110,6 @@ class VocabularyRepository {
       }
     }
 
-    return words;
+    return List<VocabularyWord>.unmodifiable(words);
   }
 }
