@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -22,7 +23,9 @@ class BloomNavigationBar extends StatelessWidget {
           return TextStyle(
             fontSize: 12,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? AppColors.sagePrimary : AppColors.sageSecondary,
+            color: selected
+                ? AppColors.sagePrimary
+                : AppColors.sageSecondary,
           );
         }),
       ),
@@ -60,19 +63,6 @@ class BloomNavigationBar extends StatelessWidget {
               color: AppColors.sagePrimary,
             ),
             label: 'Discover',
-          ),
-          NavigationDestination(
-            icon: Icon(
-              Icons.bookmark_border_rounded,
-              size: 27,
-              color: AppColors.sageSecondary,
-            ),
-            selectedIcon: Icon(
-              Icons.bookmark_rounded,
-              size: 27,
-              color: AppColors.sagePrimary,
-            ),
-            label: 'Saved',
           ),
           NavigationDestination(
             icon: Icon(

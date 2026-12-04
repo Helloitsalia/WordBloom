@@ -13,7 +13,7 @@ class VocabularyRepository {
   static const String _legacyJsonAsset =
       'assets/vocabulary/wordbloom_cefr_100.json';
 
-  static const String _databaseFilename = 'wordbloom_content_v1.db';
+  static const String _databaseFilename = 'wordbloom_content_v2.db';
 
   static Future<List<VocabularyWord>>? _wordsFuture;
 
