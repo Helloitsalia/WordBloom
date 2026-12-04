@@ -600,20 +600,7 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
           textAlign: TextAlign.center,
           style: TextStyle(color: AppColors.sageSecondary, fontSize: 14),
         ),
-        const SizedBox(height: 20),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: null,
-            icon: const Icon(Icons.play_circle_outline),
-            label: const Text('Watch an ad - Unlock 5 questions'),
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Rewarded ads coming soon',
-          style: TextStyle(color: AppColors.sageSecondary, fontSize: 12),
-        ),
+
         if (kDebugMode) ...[
           const SizedBox(height: 20),
           const Divider(),

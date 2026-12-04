@@ -58,13 +58,12 @@ class DailyWordCard extends StatelessWidget {
                     onPressed: () async {
                       await savedController.toggleSaved(word.id);
                     },
-                    icon: Image.asset(
+                    icon: Icon(
                       isSaved
-                          ? 'assets/images/learning/bookmark_flower.png'
-                          : 'assets/images/learning/bookmark_leaf.png',
-                      width: 26,
-                      height: 30,
-                      fit: BoxFit.contain,
+                          ? Icons.bookmark_rounded
+                          : Icons.bookmark_border_rounded,
+                      size: 26,
+                      color: AppColors.sagePrimary,
                     ),
                   );
                 },

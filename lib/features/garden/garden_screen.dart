@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -21,14 +20,11 @@ class _GardenScreenState extends State<GardenScreen> {
   final LearningProgressController _learning =
       LearningProgressController.instance;
 
-  final SavedWordsController _saved =
-      SavedWordsController.instance;
+  final SavedWordsController _saved = SavedWordsController.instance;
 
-  final VocabularyRepository _repository =
-      VocabularyRepository();
+  final VocabularyRepository _repository = VocabularyRepository();
 
-  final TextEditingController _searchController =
-      TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
 
   GardenTab _selectedTab = GardenTab.planted;
 
@@ -80,7 +76,7 @@ class _GardenScreenState extends State<GardenScreen> {
       case GardenTab.saved:
         return _saved.savedCount == 0
             ? 'No saved words yet 🌷\n'
-                'Explore Discover and bookmark a word!'
+                  'Explore Discover and bookmark a word!'
             : 'No matching saved words.';
     }
   }
@@ -93,9 +89,7 @@ class _GardenScreenState extends State<GardenScreen> {
         return _learning.isInRepeat(word.id);
       case GardenTab.saved:
         return _saved.isSaved(word.id) &&
-            word.word.toLowerCase().contains(
-              _searchQuery.toLowerCase().trim(),
-            );
+            word.word.toLowerCase().contains(_searchQuery.toLowerCase().trim());
     }
   }
 
@@ -107,8 +101,7 @@ class _GardenScreenState extends State<GardenScreen> {
         builder: (context, child) {
           return SafeArea(
             child: CustomScrollView(
-              keyboardDismissBehavior:
-                  ScrollViewKeyboardDismissBehavior.onDrag,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -165,9 +158,7 @@ class _GardenScreenState extends State<GardenScreen> {
                           decoration: BoxDecoration(
                             color: AppColors.sageCard,
                             borderRadius: BorderRadius.circular(30),
-                            border: Border.all(
-                              color: AppColors.sageBorder,
-                            ),
+                            border: Border.all(color: AppColors.sageBorder),
                           ),
                           child: Row(
                             children: [
@@ -199,8 +190,7 @@ class _GardenScreenState extends State<GardenScreen> {
                           children: [
                             Expanded(
                               child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
                                     _sectionTitle,
@@ -222,11 +212,10 @@ class _GardenScreenState extends State<GardenScreen> {
                               ),
                             ),
                             if (_selectedTab == GardenTab.saved)
-                              Image.asset(
-                                'assets/images/learning/closed_book.png',
-                                width: 60,
-                                height: 60,
-                                fit: BoxFit.contain,
+                              const Icon(
+                                Icons.bookmark_border_rounded,
+                                size: 26,
+                                color: AppColors.sagePrimary,
                               ),
                           ],
                         ),
@@ -259,9 +248,7 @@ class _GardenScreenState extends State<GardenScreen> {
 
                     if (!snapshot.hasData) {
                       return const SliverToBoxAdapter(
-                        child: Center(
-                          child: CircularProgressIndicator(),
-                        ),
+                        child: Center(child: CircularProgressIndicator()),
                       );
                     }
 
@@ -270,9 +257,8 @@ class _GardenScreenState extends State<GardenScreen> {
                         .toList();
 
                     words.sort(
-                      (a, b) => a.word.toLowerCase().compareTo(
-                        b.word.toLowerCase(),
-                      ),
+                      (a, b) =>
+                          a.word.toLowerCase().compareTo(b.word.toLowerCase()),
                     );
 
                     if (words.isEmpty) {
@@ -294,9 +280,7 @@ class _GardenScreenState extends State<GardenScreen> {
                     }
 
                     return SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(
-                        20, 0, 20, 20,
-                      ),
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                       sliver: SliverList(
                         key: ValueKey(_selectedTab),
                         delegate: SliverChildBuilderDelegate(
@@ -333,16 +317,11 @@ class _GardenScreenState extends State<GardenScreen> {
     );
   }
 
-  Widget _buildGardenTab({
-    required String label,
-    required GardenTab tab,
-  }) {
+  Widget _buildGardenTab({required String label, required GardenTab tab}) {
     final selected = _selectedTab == tab;
 
     return Material(
-      color: selected
-          ? AppColors.sagePrimary
-          : Colors.transparent,
+      color: selected ? AppColors.sagePrimary : Colors.transparent,
       borderRadius: BorderRadius.circular(26),
       child: InkWell(
         onTap: () {
@@ -361,9 +340,7 @@ class _GardenScreenState extends State<GardenScreen> {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: selected
-                    ? Colors.white
-                    : AppColors.sageDark,
+                color: selected ? Colors.white : AppColors.sageDark,
               ),
             ),
           ),
@@ -375,16 +352,11 @@ class _GardenScreenState extends State<GardenScreen> {
   Widget _buildSavedSummary() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 13,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       decoration: BoxDecoration(
         color: const Color(0xFFFFF8F1),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFFB9D4C1),
-        ),
+        border: Border.all(color: const Color(0xFFB9D4C1)),
       ),
       child: Row(
         children: [
@@ -406,10 +378,7 @@ class _GardenScreenState extends State<GardenScreen> {
             ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 11,
-              vertical: 8,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
             decoration: BoxDecoration(
               color: const Color(0xFFF9E1E9),
               borderRadius: BorderRadius.circular(20),
@@ -433,10 +402,7 @@ class _GardenScreenState extends State<GardenScreen> {
       controller: _searchController,
       decoration: InputDecoration(
         hintText: 'Search saved words...',
-        prefixIcon: const Icon(
-          Icons.search,
-          color: Color(0xFF526B5D),
-        ),
+        prefixIcon: const Icon(Icons.search, color: Color(0xFF526B5D)),
         suffixIcon: _searchQuery.isEmpty
             ? null
             : IconButton(
@@ -472,18 +438,11 @@ class _GardenScreenState extends State<GardenScreen> {
       decoration: BoxDecoration(
         color: AppColors.sageCard,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppColors.sageBorder,
-        ),
+        border: Border.all(color: AppColors.sageBorder),
       ),
       child: Row(
         children: [
-          Image.asset(
-            assetPath,
-            width: 64,
-            height: 76,
-            fit: BoxFit.contain,
-          ),
+          Image.asset(assetPath, width: 64, height: 76, fit: BoxFit.contain),
           const SizedBox(width: 8),
           Expanded(
             child: Column(

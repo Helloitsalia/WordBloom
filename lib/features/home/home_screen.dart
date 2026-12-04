@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../data/models/vocabulary_word.dart';
+import '../../data/services/collection_preferences.dart';
 import '../../data/services/vocabulary_repository.dart';
 import '../../shared/widgets/leaf_balance_badge.dart';
 import '../practice/word_practice_card.dart';
+import '../settings/settings_screen.dart';
 import 'widgets/daily_word_card.dart';
 import 'widgets/garden_progress_card.dart';
 
@@ -16,21 +18,68 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late final Future<List<VocabularyWord>> _wordsFuture;
+  late Future<List<VocabularyWord>> _wordsFuture;
 
   bool _isPracticing = false;
+  bool _openingSettings = false;
 
   @override
   void initState() {
     super.initState();
-    _wordsFuture = VocabularyRepository().loadWords();
+    _wordsFuture = VocabularyRepository().loadSelectedWords();
+  }
+
+  Future<void> _openSettings() async {
+    if (_openingSettings || _isPracticing) return;
+
+    _openingSettings = true;
+
+    try {
+      final previous = await CollectionPreferences.loadSelectedCollections();
+
+      if (!mounted) return;
+
+      await Navigator.of(
+        context,
+      ).push<void>(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+
+      if (!mounted) return;
+
+      final current = await CollectionPreferences.loadSelectedCollections();
+
+      if (!mounted) return;
+
+      final changed =
+          previous.length != current.length || !previous.containsAll(current);
+
+      if (changed) {
+        setState(() {
+          _isPracticing = false;
+          _wordsFuture = VocabularyRepository().loadSelectedWords();
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not load settings. Please try again.'),
+        ),
+      );
+    } finally {
+      _openingSettings = false;
+    }
   }
 
   VocabularyWord selectTodaysWord(List<VocabularyWord> words) {
     final today = DateTime.now();
 
     final dayNumber =
-        DateTime(today.year, today.month, today.day).millisecondsSinceEpoch ~/
+        DateTime.utc(
+          today.year,
+          today.month,
+          today.day,
+        ).millisecondsSinceEpoch ~/
         Duration.millisecondsPerDay;
 
     return words[dayNumber % words.length];
@@ -150,6 +199,17 @@ class _HomeScreenState extends State<HomeScreen> {
           fit: BoxFit.contain,
           semanticLabel: 'WordBloom',
         ),
+        actions: [
+          IconButton(
+            tooltip: _isPracticing
+                ? 'Return to Today\'s Word to open Settings'
+                : 'Settings',
+            onPressed: _isPracticing ? null : _openSettings,
+            icon: const Icon(Icons.settings_outlined),
+            color: AppColors.sagePrimary,
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: SafeArea(
         child: LayoutBuilder(
@@ -175,13 +235,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildWelcomeHeader(compact),
-
                     SizedBox(height: spacing),
-
                     _buildWordSection(),
-
                     SizedBox(height: spacing),
-
                     const GardenProgressCard(),
                   ],
                 ),

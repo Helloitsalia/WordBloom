@@ -71,13 +71,12 @@ class _ExpandableWordCardState extends State<ExpandableWordCard> {
 
                       return IconButton(
                         tooltip: isSaved ? 'Remove saved word' : 'Save word',
-                        icon: Image.asset(
+                        icon: Icon(
                           isSaved
-                              ? 'assets/images/learning/bookmark_flower.png'
-                              : 'assets/images/learning/bookmark_leaf.png',
-                          width: 26,
-                          height: 26,
-                          fit: BoxFit.contain,
+                              ? Icons.bookmark_rounded
+                              : Icons.bookmark_border_rounded,
+                          size: 26,
+                          color: const Color(0xFF365A48),
                         ),
                         onPressed: () {
                           controller.toggleSaved(word.id);
@@ -87,9 +86,9 @@ class _ExpandableWordCardState extends State<ExpandableWordCard> {
                   ),
                   Icon(
                     _isExpanded
-                        ? Icons.keyboard_arrow_up
-                        : Icons.keyboard_arrow_down,
-                    color: const Color(0xFFA33E73),
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: const Color(0xFF365A48),
                   ),
                 ],
               ),

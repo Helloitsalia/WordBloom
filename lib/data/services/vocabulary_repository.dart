@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../models/vocabulary_word.dart';
+import 'collection_preferences.dart';
 
 class VocabularyRepository {
   static const String _databaseAsset = 'assets/database/content.db';
@@ -19,6 +20,23 @@ class VocabularyRepository {
 
   Future<List<VocabularyWord>> loadWords() {
     return _wordsFuture ??= _loadWordsWithRetry();
+  }
+
+  Future<List<VocabularyWord>> loadSelectedWords() async {
+    final words = await loadWords();
+
+    final selectedCollections =
+        await CollectionPreferences.loadSelectedCollections();
+
+    final filteredWords = words.where((word) {
+      final collections = word.collections.isEmpty
+          ? const [CollectionPreferences.everydayEnglish]
+          : word.collections;
+
+      return collections.any(selectedCollections.contains);
+    }).toList();
+
+    return List<VocabularyWord>.unmodifiable(filteredWords);
   }
 
   Future<List<VocabularyWord>> _loadWordsWithRetry() async {
