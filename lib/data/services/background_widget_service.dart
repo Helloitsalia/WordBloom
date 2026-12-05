@@ -9,32 +9,39 @@ void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     WidgetsFlutterBinding.ensureInitialized();
 
+    bool success = true;
+
+    try {
+      await WidgetService.updateStreak();
+    } catch (error) {
+      debugPrint('Background streak update failed: $error');
+      success = false;
+    }
+
     try {
       final words = await VocabularyRepository().loadSelectedWords();
 
-      if (words.isEmpty) {
-        return true;
+      if (words.isNotEmpty) {
+        final today = DateTime.now();
+
+        final dayNumber =
+            DateTime.utc(
+              today.year,
+              today.month,
+              today.day,
+            ).millisecondsSinceEpoch ~/
+            Duration.millisecondsPerDay;
+
+        final dailyWord = words[dayNumber % words.length];
+
+        await WidgetService.updateDailyWord(dailyWord);
       }
-
-      final today = DateTime.now();
-
-      final dayNumber =
-          DateTime.utc(
-            today.year,
-            today.month,
-            today.day,
-          ).millisecondsSinceEpoch ~/
-          Duration.millisecondsPerDay;
-
-      final dailyWord = words[dayNumber % words.length];
-
-      await WidgetService.updateDailyWord(dailyWord);
-
-      return true;
     } catch (error) {
       debugPrint('Background widget update failed: $error');
-      return false;
+      success = false;
     }
+
+    return success;
   });
 }
 

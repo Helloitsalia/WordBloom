@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../data/services/streak_service.dart';
+import '../../data/services/widget_service.dart';
+
 class DailyPracticeController extends ChangeNotifier {
   DailyPracticeController._();
 
@@ -71,6 +74,7 @@ class DailyPracticeController extends ChangeNotifier {
 
     final prefs = await SharedPreferences.getInstance();
     final previousUsed = _usedQuestions;
+    final activityDate = DateTime.parse(_date);
 
     _usedQuestions++;
     notifyListeners();
@@ -81,8 +85,6 @@ class DailyPracticeController extends ChangeNotifier {
       if (!saved) {
         throw StateError('Could not save practice progress.');
       }
-
-      return true;
     } catch (error) {
       _usedQuestions = previousUsed;
       notifyListeners();
@@ -90,6 +92,20 @@ class DailyPracticeController extends ChangeNotifier {
       debugPrint('Could not save practice progress: $error');
       return false;
     }
+
+    try {
+      await WidgetService.updateStreak();
+    } catch (error) {
+      debugPrint('Could not update streak widget: $error');
+    }
+
+    try {
+      await StreakService.recordActivity(date: activityDate);
+    } catch (error) {
+      debugPrint('Could not save streak activity: $error');
+    }
+
+    return true;
   }
 
   // Developer testing only.

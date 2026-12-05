@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app/app.dart';
 import 'data/services/background_widget_service.dart';
+import 'data/services/widget_service.dart';
 import 'features/saved/saved_words_controller.dart';
 
 Future<void> main() async {
@@ -13,6 +14,12 @@ Future<void> main() async {
     await BackgroundWidgetService.initialize();
   } catch (error) {
     debugPrint('Background service initialization failed: $error');
+  }
+
+  try {
+    await WidgetService.updateStreak();
+  } catch (error) {
+    debugPrint('Initial streak update failed: $error');
   }
 
   runApp(const WordBloomApp());
