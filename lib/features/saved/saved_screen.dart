@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../shared/widgets/expandable_word_card.dart';
 import '../../data/models/vocabulary_word.dart';

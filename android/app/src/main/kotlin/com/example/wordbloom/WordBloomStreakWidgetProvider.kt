@@ -56,10 +56,10 @@ class WordBloomStreakWidgetProvider : HomeWidgetProvider() {
                 streak.toString()
             )
 
-           views.setTextViewText(
-    R.id.streak_title,
-    "Day streak!"
-)
+            views.setTextViewText(
+                R.id.streak_title,
+                if (streak == 1) "Day streak!" else "Days streak!"
+            )
 
             views.setTextViewText(
                 R.id.streak_message,

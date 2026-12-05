@@ -1,5 +1,4 @@
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'features/home/home_screen.dart';
 import 'features/discover/discover_screen.dart';
@@ -32,10 +31,7 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: _screens,
-      ),
+      body: IndexedStack(index: _selectedIndex, children: _screens),
       bottomNavigationBar: BloomNavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: _onTabSelected,
