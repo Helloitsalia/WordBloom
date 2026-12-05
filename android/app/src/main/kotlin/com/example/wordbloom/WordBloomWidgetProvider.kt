@@ -1,3 +1,4 @@
+
 package com.example.wordbloom
 
 import android.app.PendingIntent
@@ -5,9 +6,9 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetProvider
-import android.view.View
 
 class WordBloomWidgetProvider : HomeWidgetProvider() {
 
@@ -70,28 +71,38 @@ class WordBloomWidgetProvider : HomeWidgetProvider() {
                 else -> R.drawable.widget_original_bloom
             }
 
+            val decorationResource = when (background) {
+                0xFF29234D.toInt() -> R.drawable.widget_decor_starry_night
+                0xFFFFDBA5.toInt() -> R.drawable.widget_decor_honey_bear
+                0xFFC8DFCF.toInt() -> R.drawable.widget_decor_little_owl
+                0xFFDFD0FA.toInt() -> R.drawable.widget_decor_dragon_tales
+                0xFFF8D5E4.toInt() -> R.drawable.widget_decor_flower_field
+                0xFFBCDDF8.toInt() -> R.drawable.widget_decor_cosmic_candy
+                else -> null
+            }
+
             views.setInt(
                 R.id.widget_root,
                 "setBackgroundResource",
                 backgroundResource
             )
 
-            if (background == 0xFF29234D.toInt()) {
-    views.setImageViewResource(
-        R.id.widget_decoration,
-        R.drawable.widget_decor_starry_night
-    )
+            if (decorationResource != null) {
+                views.setImageViewResource(
+                    R.id.widget_decoration,
+                    decorationResource
+                )
 
-    views.setViewVisibility(
-        R.id.widget_decoration,
-        View.VISIBLE
-    )
-} else {
-    views.setViewVisibility(
-        R.id.widget_decoration,
-        View.GONE
-    )
-}
+                views.setViewVisibility(
+                    R.id.widget_decoration,
+                    View.VISIBLE
+                )
+            } else {
+                views.setViewVisibility(
+                    R.id.widget_decoration,
+                    View.GONE
+                )
+            }
 
             views.setTextViewText(R.id.widget_word, word)
             views.setTextViewText(R.id.widget_word_details, details)
