@@ -13,8 +13,18 @@ class WidgetAppearanceScreen extends StatefulWidget {
 
 class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
   WidgetTheme _selected = WidgetTheme.themes.first;
+
   bool _loading = true;
   bool _saving = false;
+
+  static const _decoratedThemes = {
+    'starry_night',
+    'honey_bear',
+    'little_owl',
+    'dragon_tales',
+    'flower_field',
+    'cosmic_candy',
+  };
 
   @override
   void initState() {
@@ -25,6 +35,7 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
   Future<void> _loadTheme() async {
     try {
       final theme = await WidgetThemePreferences.loadTheme();
+
       if (!mounted) return;
 
       setState(() {
@@ -33,6 +44,7 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
       });
     } catch (_) {
       if (!mounted) return;
+
       setState(() => _loading = false);
     }
   }
@@ -42,10 +54,13 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
 
     try {
       await WidgetThemePreferences.saveTheme(_selected);
+
       if (!mounted) return;
+
       Navigator.of(context).pop(true);
     } catch (_) {
       if (!mounted) return;
+
       setState(() => _saving = false);
 
       ScaffoldMessenger.of(context)
@@ -53,12 +68,26 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
     }
   }
 
+  Widget _decoration(WidgetTheme theme, {double size = 32}) {
+    if (!_decoratedThemes.contains(theme.id)) {
+      return const SizedBox.shrink();
+    }
+
+    return Image.asset(
+      'assets/images/decor/widget_decor_${theme.id}.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+    );
+  }
+
   Widget _preview(WidgetTheme theme, {bool compact = false}) {
     final foreground = Color(theme.foreground);
+    final accent = Color(theme.accent);
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(compact ? 12 : 24),
+      padding: EdgeInsets.all(compact ? 12 : 16),
       decoration: BoxDecoration(
         color: Color(theme.background),
         borderRadius: BorderRadius.circular(compact ? 16 : 24),
@@ -67,29 +96,44 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'WordBloom',
-            style: TextStyle(
-              color: foreground,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'WordBloom',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              _decoration(theme, size: compact ? 24 : 32),
+            ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Text(
-            compact ? 'Bloom' : 'serendipity',
+            compact ? 'bloom' : 'serendipity',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: foreground,
-              fontSize: compact ? 20 : 27,
+              fontSize: compact ? 20 : 24,
               fontWeight: FontWeight.bold,
             ),
           ),
-          Text('noun', style: TextStyle(color: foreground, fontSize: 12)),
+          const SizedBox(height: 3),
+          Text(
+            compact ? 'verb' : 'noun',
+            style: TextStyle(color: foreground, fontSize: 11),
+          ),
           if (!compact) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 5),
             Text(
               'A happy discovery made by chance.',
-              style: TextStyle(color: foreground, fontSize: 14),
+              style: TextStyle(color: foreground, fontSize: 13),
             ),
           ],
         ],
@@ -112,7 +156,7 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
                 _preview(theme, compact: true),
                 if (selected)
                   Positioned(
-                    top: 8,
+                    bottom: 8,
                     right: 8,
                     child: Icon(
                       Icons.check_circle,
