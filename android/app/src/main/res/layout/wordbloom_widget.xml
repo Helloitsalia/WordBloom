@@ -6,7 +6,7 @@
     android:background="@drawable/wordbloom_widget_background"
     android:orientation="vertical"
     android:gravity="center_vertical"
-    android:padding="16dp">
+    android:padding="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -21,13 +21,14 @@
             android:layout_weight="1"
             android:text="WordBloom"
             android:textColor="#70896A"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:includeFontPadding="false" />
 
         <ImageView
             android:id="@+id/widget_decoration"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:scaleType="fitCenter"
             android:src="@drawable/widget_decor_starry_night"
             android:importantForAccessibility="no"
@@ -39,11 +40,12 @@
         android:id="@+id/widget_word"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="4dp"
         android:text="incandescent"
         android:textColor="#365A48"
         android:textSize="24sp"
         android:textStyle="bold"
+        android:includeFontPadding="false"
         android:maxLines="2"
         android:ellipsize="end" />
 
@@ -52,18 +54,20 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="3dp"
-        android:text="C2 · adjective"
+        android:text="C2 &#183; adjective"
         android:textColor="#526B5D"
-        android:textSize="12sp" />
+        android:textSize="11sp"
+        android:includeFontPadding="false" />
 
     <TextView
         android:id="@+id/widget_definition"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="5dp"
         android:text="Glowing because of intense heat."
         android:textColor="#365A48"
-        android:textSize="14sp"
+        android:textSize="13sp"
+        android:includeFontPadding="false"
         android:maxLines="4"
         android:ellipsize="end" />
 
