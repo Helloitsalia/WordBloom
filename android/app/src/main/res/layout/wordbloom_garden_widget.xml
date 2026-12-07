@@ -1,0 +1,84 @@
+﻿<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/garden_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_desert_bloom"
+    android:orientation="vertical"
+    android:gravity="center_vertical"
+    android:padding="12dp">
+
+    <TextView
+        android:id="@+id/garden_widget_brand"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="WordBloom"
+        android:textColor="#77936D"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:includeFontPadding="false" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/garden_widget_count"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="0"
+                android:textSize="42sp"
+                android:textColor="#365A48"
+                android:textStyle="bold"
+                android:includeFontPadding="false" />
+
+            <TextView
+                android:id="@+id/garden_widget_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Words planted"
+                android:textColor="#365A48"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:includeFontPadding="false" />
+
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/garden_widget_decoration"
+            android:layout_width="76dp"
+            android:layout_height="76dp"
+            android:src="@drawable/widget_decor_desert_bloom"
+            android:scaleType="fitCenter"
+            android:importantForAccessibility="no" />
+
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/garden_widget_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="8dp"
+        android:layout_marginTop="4dp"
+        android:max="100"
+        android:progress="0"
+        android:progressDrawable="@drawable/widget_garden_progress_desert" />
+
+    <TextView
+        android:id="@+id/garden_widget_milestone"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:text="20 more to 20"
+        android:textColor="#365A48"
+        android:textSize="11sp"
+        android:includeFontPadding="false" />
+
+</LinearLayout>
