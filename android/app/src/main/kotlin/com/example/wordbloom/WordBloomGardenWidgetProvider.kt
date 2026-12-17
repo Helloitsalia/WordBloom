@@ -77,9 +77,9 @@ class WordBloomGardenWidgetProvider : HomeWidgetProvider() {
             views.setTextViewText(
                 R.id.garden_widget_title,
                 if (plantedCount == 1) {
-                    "Word planted"
+                    "Planted"
                 } else {
-                    "Words planted"
+                    "Planted"
                 }
             )
 
@@ -120,3 +120,4 @@ class WordBloomGardenWidgetProvider : HomeWidgetProvider() {
         }
     }
 }
+

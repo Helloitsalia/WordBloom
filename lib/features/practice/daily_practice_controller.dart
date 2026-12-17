@@ -94,15 +94,15 @@ class DailyPracticeController extends ChangeNotifier {
     }
 
     try {
-      await WidgetService.updateStreak();
-    } catch (error) {
-      debugPrint('Could not update streak widget: $error');
-    }
-
-    try {
       await StreakService.recordActivity(date: activityDate);
     } catch (error) {
       debugPrint('Could not save streak activity: $error');
+    }
+
+    try {
+      await WidgetService.updateStreak();
+    } catch (error) {
+      debugPrint('Could not update streak widget: $error');
     }
 
     return true;

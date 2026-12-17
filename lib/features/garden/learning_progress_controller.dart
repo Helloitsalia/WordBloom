@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../data/services/widget_service.dart';
+
 class LearningProgressController extends ChangeNotifier {
   LearningProgressController._();
 
@@ -120,6 +122,8 @@ class LearningProgressController extends ChangeNotifier {
         throw StateError('Could not save planted word.');
       }
 
+      await WidgetService.updateGardenSafely();
+
       return await removeFromRepeat(wordId);
     } catch (error) {
       _plantedWords.remove(wordId);
@@ -234,6 +238,8 @@ class LearningProgressController extends ChangeNotifier {
 
       _plantedWords.remove(wordId);
       notifyListeners();
+
+      await WidgetService.updateGardenSafely();
 
       return true;
     } catch (error) {

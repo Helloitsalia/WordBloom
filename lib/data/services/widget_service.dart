@@ -1,5 +1,8 @@
 import 'package:home_widget/home_widget.dart';
 
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../models/vocabulary_word.dart';
 import '../models/widget_theme.dart';
 import 'streak_service.dart';
@@ -69,5 +72,59 @@ class WidgetService {
     await HomeWidget.saveWidgetData<String>('streak_weekly_activity', activity);
 
     await HomeWidget.updateWidget(androidName: 'WordBloomStreakWidgetProvider');
+  }
+
+  static const String _gardenThemeKey = 'wordbloom_garden_widget_theme';
+
+  static const String _plantedWordsKey = 'wordbloom_planted_words';
+
+  static Future<void> updateGarden() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+
+    final plantedWords = prefs.getStringList(_plantedWordsKey) ?? [];
+
+    final plantedCount = plantedWords.toSet().length;
+
+    final theme = prefs.getString(_gardenThemeKey) ?? 'desert_bloom';
+
+    await HomeWidget.saveWidgetData<int>('garden_planted_count', plantedCount);
+
+    await HomeWidget.saveWidgetData<String>('garden_widget_theme', theme);
+
+    await HomeWidget.updateWidget(androidName: 'WordBloomGardenWidgetProvider');
+  }
+
+  static Future<void> updateGardenSafely() async {
+    try {
+      await updateGarden();
+    } catch (error) {
+      debugPrint('Garden widget update failed: $error');
+    }
+  }
+
+  static Future<String> loadGardenTheme() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+
+    return prefs.getString(_gardenThemeKey) ?? 'desert_bloom';
+  }
+
+  static Future<void> updateGardenTheme(String themeId) async {
+    const supportedThemes = {'desert_bloom', 'blossom_cactus'};
+
+    if (!supportedThemes.contains(themeId)) {
+      throw ArgumentError('Unsupported Garden widget theme.');
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+
+    final saved = await prefs.setString(_gardenThemeKey, themeId);
+
+    if (!saved) {
+      throw StateError('Could not save Garden widget theme.');
+    }
+
+    await updateGardenSafely();
   }
 }

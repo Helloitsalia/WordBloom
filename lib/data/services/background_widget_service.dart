@@ -19,6 +19,13 @@ void callbackDispatcher() {
     }
 
     try {
+      await WidgetService.updateGarden();
+    } catch (error) {
+      debugPrint('Background Garden update failed: $error');
+      success = false;
+    }
+
+    try {
       final words = await VocabularyRepository().loadSelectedWords();
 
       if (words.isNotEmpty) {

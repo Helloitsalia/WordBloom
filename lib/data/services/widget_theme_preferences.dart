@@ -7,6 +7,7 @@ class WidgetThemePreferences {
 
   static Future<WidgetTheme> loadTheme() async {
     final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
 
     return WidgetTheme.fromId(prefs.getString(_themeKey));
   }
@@ -14,6 +15,10 @@ class WidgetThemePreferences {
   static Future<void> saveTheme(WidgetTheme theme) async {
     final prefs = await SharedPreferences.getInstance();
 
-    await prefs.setString(_themeKey, theme.id);
+    final saved = await prefs.setString(_themeKey, theme.id);
+
+    if (!saved) {
+      throw StateError('Could not save widget theme.');
+    }
   }
 }

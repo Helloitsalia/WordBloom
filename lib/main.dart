@@ -21,6 +21,7 @@ Future<void> main() async {
   } catch (error) {
     debugPrint('Initial streak update failed: $error');
   }
+  await WidgetService.updateGardenSafely();
 
   runApp(const WordBloomApp());
 }

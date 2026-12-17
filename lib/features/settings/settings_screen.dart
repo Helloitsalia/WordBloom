@@ -16,15 +16,12 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late Future<Set<String>> _collectionsFuture;
-  late Future<WidgetTheme> _themeFuture;
 
   @override
   void initState() {
     super.initState();
 
     _collectionsFuture = CollectionPreferences.loadSelectedCollections();
-
-    _themeFuture = WidgetThemePreferences.loadTheme();
   }
 
   String _collectionLabel(Set<String> selected) {
@@ -62,15 +59,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _editWidgetTheme() async {
-    final changed = await Navigator.of(context).push<bool>(
+    await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => const WidgetAppearanceScreen()),
     );
-
-    if (!mounted || changed != true) return;
-
-    setState(() {
-      _themeFuture = WidgetThemePreferences.loadTheme();
-    });
   }
 
   @override
@@ -139,22 +130,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            FutureBuilder<WidgetTheme>(
-              future: _themeFuture,
-              builder: (context, snapshot) {
-                final theme = snapshot.data ?? WidgetTheme.themes.first;
-
-                return ListTile(
-                  leading: const Icon(
-                    Icons.palette_outlined,
-                    color: AppColors.sagePrimary,
-                  ),
-                  title: const Text('Widget appearance'),
-                  subtitle: Text(theme.name),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _editWidgetTheme,
-                );
-              },
+            ListTile(
+              leading: const Icon(
+                Icons.palette_outlined,
+                color: AppColors.sagePrimary,
+              ),
+              title: const Text('Widget appearance'),
+              subtitle: const Text('Daily Word, Streak & Garden'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _editWidgetTheme,
             ),
             const Divider(),
           ],
