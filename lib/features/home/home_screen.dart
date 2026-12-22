@@ -4,6 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../data/models/vocabulary_word.dart';
 import '../../data/services/collection_preferences.dart';
 import '../../data/services/vocabulary_repository.dart';
+import '../../data/services/calendar_day_service.dart';
 import '../../data/services/daily_word_service.dart';
 import '../../data/services/widget_service.dart';
 import '../../shared/widgets/leaf_balance_badge.dart';
@@ -19,6 +20,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  DateTime _displayDate = DateTime.now();
   late Future<List<VocabularyWord>> _wordsFuture;
 
   bool _isPracticing = false;
@@ -26,6 +28,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+
+    CalendarDayService.changes.addListener(_refreshDisplayDate);
 
     CollectionPreferences.changes.addListener(_onCollectionsChanged);
 
@@ -36,7 +40,24 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     CollectionPreferences.changes.removeListener(_onCollectionsChanged);
 
+    CalendarDayService.changes.removeListener(_refreshDisplayDate);
+
     super.dispose();
+  }
+
+  void _refreshDisplayDate() {
+    if (!mounted || _isPracticing) return;
+
+    final now = DateTime.now();
+
+    if (DailyWordService.dayNumber(date: now) ==
+        DailyWordService.dayNumber(date: _displayDate)) {
+      return;
+    }
+
+    setState(() {
+      _displayDate = now;
+    });
   }
 
   void _onCollectionsChanged() {
@@ -44,6 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     setState(() {
       _isPracticing = false;
+      _displayDate = DateTime.now();
       _wordsFuture = _loadWordsAndSyncWidget();
     });
   }
@@ -53,7 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (words.isNotEmpty) {
       try {
-        await WidgetService.updateDailyWord(selectTodaysWord(words));
+        await WidgetService.updateDailyWord(DailyWordService.select(words));
       } catch (error) {
         debugPrint('Widget update failed: $error');
       }
@@ -63,7 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   VocabularyWord selectTodaysWord(List<VocabularyWord> words) {
-    return DailyWordService.select(words);
+    return DailyWordService.select(words, date: _displayDate);
   }
 
   void _startPractice() {
@@ -75,6 +97,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _finishPractice() {
     setState(() {
       _isPracticing = false;
+      _displayDate = DateTime.now();
     });
   }
 

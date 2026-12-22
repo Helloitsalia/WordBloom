@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
+import '../data/services/calendar_day_service.dart';
 import '../data/services/collection_preferences.dart';
+import '../data/services/foreground_refresh_coordinator.dart';
+import '../data/services/foreground_refresh_service.dart';
 import '../features/onboarding/onboarding_page.dart';
 import '../main_navigation.dart';
 
@@ -12,13 +15,44 @@ class WordBloomApp extends StatefulWidget {
   State<WordBloomApp> createState() => _WordBloomAppState();
 }
 
-class _WordBloomAppState extends State<WordBloomApp> {
+class _WordBloomAppState extends State<WordBloomApp>
+    with WidgetsBindingObserver {
   late Future<bool> _onboardingFuture;
+  final _refreshCoordinator = ForegroundRefreshCoordinator(
+    checkCalendar: CalendarDayService.checkForChange,
+    refresh: ForegroundRefreshService.refresh,
+  );
 
   @override
   void initState() {
     super.initState();
+
+    WidgetsBinding.instance.addObserver(this);
+
+    CalendarDayService.checkForChange();
+
     _onboardingFuture = CollectionPreferences.isOnboardingCompleted();
+
+    if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      _refreshCoordinator.start();
+    }
+  }
+
+  @override
+  void dispose() {
+    _refreshCoordinator.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshCoordinator.start(forceRefresh: true);
+    } else {
+      _refreshCoordinator.stop();
+    }
   }
 
   void _finishOnboarding() {

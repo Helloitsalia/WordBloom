@@ -57,15 +57,43 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
   bool _earnedPoint = false;
   bool _saveFailed = false;
   bool _sessionComplete = false;
+  bool _sessionInitialized = false;
+  bool _wasDailyLimited = false;
   bool _isPlanting = false;
   bool _plantSaveFailed = false;
 
   @override
   void initState() {
     super.initState();
+
+    _practice.addListener(_onPracticeChanged);
     _currentWord = widget.word;
     _generateOptions();
     _initializeSession();
+  }
+
+  @override
+  void dispose() {
+    _practice.removeListener(_onPracticeChanged);
+    super.dispose();
+  }
+
+  void _onPracticeChanged() {
+    if (!mounted || !_sessionInitialized) return;
+
+    setState(() {
+      final isDailyLimited =
+          !_practice.canPractice &&
+          !_hasChecked &&
+          !_sessionComplete &&
+          _submissionId == null;
+
+      if (_wasDailyLimited && _practice.canPractice) {
+        _startSession();
+      }
+
+      _wasDailyLimited = isDailyLimited;
+    });
   }
 
   Future<void> _initializeSession() async {
@@ -74,6 +102,9 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
     if (!mounted) return;
 
     setState(() {
+      _sessionInitialized = true;
+      _wasDailyLimited = !_practice.canPractice;
+
       if (_practice.canPractice) {
         _startSession();
       }
@@ -81,6 +112,7 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
   }
 
   void _startSession() {
+    _wasDailyLimited = false;
     _sessionWords.clear();
     _questionNumber = 1;
     _correctAnswers = 0;
@@ -216,6 +248,7 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
         setState(() {
           _isSubmitting = false;
           _submissionId = null;
+          _wasDailyLimited = !_practice.canPractice;
         });
 
         return;
@@ -306,7 +339,7 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
         border: Border.all(color: AppColors.sageBorder),
       ),
 
-      child: !_practice.isLoaded
+      child: !_sessionInitialized || !_practice.isLoaded
           ? const Center(child: CircularProgressIndicator())
           : !_practice.canPractice &&
                 !_hasChecked &&
@@ -622,11 +655,7 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
 
                 if (!mounted) return;
 
-                if (success) {
-                  setState(() {
-                    _startSession();
-                  });
-                } else {
+                if (!success) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Could not reset daily questions.'),
@@ -712,6 +741,7 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
                 : () {
                     setState(() {
                       _sessionComplete = false;
+                      _wasDailyLimited = true;
                       _hasChecked = false;
                       _submissionId = null;
                       _selectedAnswer = null;

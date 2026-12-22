@@ -16,6 +16,8 @@ class CollectionPreferences {
   static Future<Set<String>> loadSelectedCollections() async {
     final prefs = await SharedPreferences.getInstance();
 
+    await prefs.reload();
+
     final saved = prefs.getStringList(_collectionsKey);
 
     if (saved == null) {
