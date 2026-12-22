@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'vocabulary_repository.dart';
+import 'daily_word_service.dart';
 import 'widget_service.dart';
 import 'user_storage_service.dart';
 
@@ -37,17 +38,7 @@ void callbackDispatcher() {
       final words = await VocabularyRepository().loadSelectedWords();
 
       if (words.isNotEmpty) {
-        final today = DateTime.now();
-
-        final dayNumber =
-            DateTime.utc(
-              today.year,
-              today.month,
-              today.day,
-            ).millisecondsSinceEpoch ~/
-            Duration.millisecondsPerDay;
-
-        final dailyWord = words[dayNumber % words.length];
+        final dailyWord = DailyWordService.select(words);
 
         await WidgetService.updateDailyWord(dailyWord);
       }

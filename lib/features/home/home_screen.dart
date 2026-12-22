@@ -4,6 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../data/models/vocabulary_word.dart';
 import '../../data/services/collection_preferences.dart';
 import '../../data/services/vocabulary_repository.dart';
+import '../../data/services/daily_word_service.dart';
 import '../../data/services/widget_service.dart';
 import '../../shared/widgets/leaf_balance_badge.dart';
 import '../practice/word_practice_card.dart';
@@ -62,17 +63,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   VocabularyWord selectTodaysWord(List<VocabularyWord> words) {
-    final today = DateTime.now();
-
-    final dayNumber =
-        DateTime.utc(
-          today.year,
-          today.month,
-          today.day,
-        ).millisecondsSinceEpoch ~/
-        Duration.millisecondsPerDay;
-
-    return words[dayNumber % words.length];
+    return DailyWordService.select(words);
   }
 
   void _startPractice() {
