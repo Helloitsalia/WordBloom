@@ -7,7 +7,7 @@ class UserDatabaseService {
   static final UserDatabaseService instance = UserDatabaseService._();
 
   static const String _databaseName = 'wordbloom_user.db';
-  static const int _databaseVersion = 1;
+  static const int _databaseVersion = 2;
 
   Future<Database>? _databaseFuture;
 
@@ -31,6 +31,7 @@ class UserDatabaseService {
       databasePath,
       version: _databaseVersion,
       onCreate: _createSchema,
+      onUpgrade: _upgradeSchema,
     );
   }
 
@@ -96,6 +97,60 @@ class UserDatabaseService {
       CREATE INDEX idx_learning_status
       ON learning_progress(status)
     ''');
+
+    await _createVersion2Schema(db);
+  }
+
+  Future<void> _upgradeSchema(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    if (oldVersion < 2) {
+      await _createVersion2Schema(db);
+    }
+  }
+
+  Future<void> _createVersion2Schema(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS practice_submissions (
+        submission_id TEXT PRIMARY KEY NOT NULL,
+        activity_date TEXT NOT NULL,
+        word_id TEXT NOT NULL,
+        is_correct INTEGER NOT NULL
+          CHECK (is_correct IN (0, 1)),
+        newly_scored INTEGER NOT NULL
+          CHECK (newly_scored IN (0, 1)),
+        leaf_delta INTEGER NOT NULL
+          CHECK (leaf_delta BETWEEN -1 AND 1),
+        balance_after INTEGER NOT NULL
+          CHECK (balance_after >= 0),
+        used_questions_after INTEGER NOT NULL
+          CHECK (used_questions_after >= 0),
+        bonus_questions INTEGER NOT NULL
+          CHECK (bonus_questions >= 0)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_submissions_date
+      ON practice_submissions(activity_date)
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS streak_checkpoint (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        last_activity_date TEXT,
+        consecutive_days INTEGER NOT NULL DEFAULT 0
+          CHECK (consecutive_days >= 0)
+      )
+    ''');
+
+    await db.insert('streak_checkpoint', {
+      'id': 1,
+      'last_activity_date': null,
+      'consecutive_days': 0,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
   Future<void> initialize() async {
