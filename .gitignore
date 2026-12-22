@@ -50,3 +50,49 @@ app.*.map.json
 
 # Generated WordBloom SQLite database
 /data/content.db
+# ==========================================
+# WordBloom privacy and security
+# ==========================================
+
+# Private user databases
+**/wordbloom_user.db
+**/wordbloom_user.db-*
+**/wordbloom_user.db.*
+
+# SQLite temporary files
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+key.properties
+secrets.json
+credentials.json
+service-account*.json
+
+# Local configuration
+local.properties
+
+# Generated build reports and debug files
+/android/build/
+build_error.txt
+debug_output.txt
+crash_dump.txt
+
+# Local database exports and backups
+/backups/
+/exports/
+/private/
+
+# Public vocabulary database must remain tracked
+!/assets/database/content.db
+
