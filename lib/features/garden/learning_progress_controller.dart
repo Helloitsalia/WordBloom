@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart';
 
+import '../../data/services/user_database_service.dart';
 import '../../data/services/widget_service.dart';
+import 'learning_progress_repository.dart';
 
 class LearningProgressController extends ChangeNotifier {
   LearningProgressController._();
@@ -9,18 +11,15 @@ class LearningProgressController extends ChangeNotifier {
   static final LearningProgressController instance =
       LearningProgressController._();
 
-  static const String _correctWordsKey = 'wordbloom_correctly_practiced_words';
-
-  static const String _plantedWordsKey = 'wordbloom_planted_words';
-
-  static const String _repeatWordsKey = 'wordbloom_repeat_words';
+  final LearningProgressRepository _repository =
+      LearningProgressRepository.instance;
 
   final Set<String> _correctWords = {};
   final Set<String> _plantedWords = {};
   final Set<String> _repeatWords = {};
 
   bool _isLoaded = false;
-  Future<void>? _loading;
+
   Future<void> _pendingOperation = Future<void>.value();
 
   bool get isLoaded => _isLoaded;
@@ -39,209 +38,127 @@ class LearningProgressController extends ChangeNotifier {
 
   Set<String> get repeatWordIds => Set.unmodifiable(_repeatWords);
 
-  Future<void> load() async {
-    if (_isLoaded) return;
+  Future<T> _serialize<T>(Future<T> Function() operation) {
+    final result = _pendingOperation.then<T>((_) => operation());
 
-    final loading = _loading ??= _load();
+    _pendingOperation = result.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {},
+    );
 
-    try {
-      await loading;
-    } finally {
-      if (identical(_loading, loading)) {
-        _loading = null;
-      }
-    }
+    return result;
   }
 
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
+  Future<void> load() {
+    return _serialize(() async {
+      if (_isLoaded) return;
 
-    final correct = (prefs.getStringList(_correctWordsKey) ?? []).toSet();
+      final snapshot = await _repository.loadProgress();
 
-    final planted = (prefs.getStringList(_plantedWordsKey) ?? []).toSet();
+      _applySnapshot(snapshot);
+    });
+  }
 
-    final repeat = (prefs.getStringList(_repeatWordsKey) ?? []).toSet();
+  Future<void> refresh() {
+    return _serialize(() async {
+      final snapshot = await _repository.loadProgress();
 
-    // Recover overlapping collections.
-    // Preserve planted status when the previous intent is unknown.
-    final overlap = planted.intersection(repeat);
+      _applySnapshot(snapshot);
+    });
+  }
 
-    if (overlap.isNotEmpty) {
-      repeat.removeAll(overlap);
-      await _saveList(prefs, _repeatWordsKey, repeat);
-    }
+  void _applySnapshot(LearningProgressSnapshot snapshot) {
+    final changed =
+        !_isLoaded ||
+        !setEquals(_correctWords, snapshot.correctWordIds) ||
+        !setEquals(_plantedWords, snapshot.plantedWordIds) ||
+        !setEquals(_repeatWords, snapshot.repeatWordIds);
 
     _correctWords
       ..clear()
-      ..addAll(correct);
+      ..addAll(snapshot.correctWordIds);
 
     _plantedWords
       ..clear()
-      ..addAll(planted);
+      ..addAll(snapshot.plantedWordIds);
 
     _repeatWords
       ..clear()
-      ..addAll(repeat);
+      ..addAll(snapshot.repeatWordIds);
 
     _isLoaded = true;
-    notifyListeners();
-  }
 
-  Future<void> _saveList(
-    SharedPreferences prefs,
-    String key,
-    Set<String> values,
-  ) async {
-    final saved = await prefs.setStringList(key, values.toList());
-
-    if (!saved) {
-      throw StateError('Could not save $key.');
+    if (changed) {
+      notifyListeners();
     }
   }
 
-  Future<bool> _enqueue(Future<bool> Function() operation) {
-    final result = _pendingOperation.then<bool>((_) async {
+  Future<bool> _mutate(
+    Future<bool> Function(DatabaseExecutor executor) operation,
+  ) {
+    return _serialize(() async {
       try {
-        await load();
-        return await operation();
+        final db = await UserDatabaseService.instance.database;
+
+        final previousPlanted = {..._plantedWords};
+
+        final result = await db.transaction((txn) async {
+          final success = await operation(txn);
+
+          final snapshot = await _repository.readProgress(txn);
+
+          return (success: success, snapshot: snapshot);
+        });
+
+        _applySnapshot(result.snapshot);
+
+        if (!setEquals(previousPlanted, _plantedWords)) {
+          await WidgetService.updateGardenSafely();
+        }
+
+        return result.success;
       } catch (error) {
         debugPrint('Learning operation failed: $error');
         return false;
       }
     });
-
-    _pendingOperation = result.then<void>((_) {});
-
-    return result;
   }
 
   Future<bool> recordCorrectWord(String wordId) {
-    return _enqueue(() async {
-      if (_correctWords.contains(wordId)) return true;
+    return _mutate((executor) async {
+      await _repository.recordCorrectWord(executor, wordId);
 
-      final updated = {..._correctWords, wordId};
-
-      final prefs = await SharedPreferences.getInstance();
-
-      await _saveList(prefs, _correctWordsKey, updated);
-
-      _correctWords
-        ..clear()
-        ..addAll(updated);
-
-      notifyListeners();
       return true;
     });
   }
 
   Future<bool> plantWord(String wordId) {
-    return _enqueue(() async {
-      final planted = {..._plantedWords, wordId};
-      final repeat = {..._repeatWords}..remove(wordId);
+    return _mutate((executor) async {
+      await _repository.plantWord(executor, wordId);
 
-      return _saveCollections(planted: planted, repeat: repeat, planting: true);
+      return true;
     });
   }
 
   Future<bool> addToRepeat(String wordId) {
-    return _enqueue(() async {
-      if (_plantedWords.contains(wordId)) return false;
-      if (_repeatWords.contains(wordId)) return true;
-
-      return _saveCollections(
-        planted: {..._plantedWords},
-        repeat: {..._repeatWords, wordId},
-        planting: false,
-      );
+    return _mutate((executor) {
+      return _repository.addToRepeat(executor, wordId);
     });
   }
 
   Future<bool> removeFromRepeat(String wordId) {
-    return _enqueue(() async {
-      if (!_repeatWords.contains(wordId)) return true;
+    return _mutate((executor) async {
+      await _repository.removeFromRepeat(executor, wordId);
 
-      return _saveCollections(
-        planted: {..._plantedWords},
-        repeat: {..._repeatWords}..remove(wordId),
-        planting: false,
-      );
+      return true;
     });
   }
 
   Future<bool> movePlantedWordToRepeat(String wordId) {
-    return _enqueue(() async {
-      return _saveCollections(
-        planted: {..._plantedWords}..remove(wordId),
-        repeat: {..._repeatWords, wordId},
-        planting: false,
-      );
+    return _mutate((executor) async {
+      await _repository.movePlantedWordToRepeat(executor, wordId);
+
+      return true;
     });
-  }
-
-  Future<bool> _saveCollections({
-    required Set<String> planted,
-    required Set<String> repeat,
-    required bool planting,
-  }) async {
-    final prefs = await SharedPreferences.getInstance();
-
-    final oldPlanted = {..._plantedWords};
-    final oldRepeat = {..._repeatWords};
-
-    final plantedChanged = !setEquals(oldPlanted, planted);
-    final repeatChanged = !setEquals(oldRepeat, repeat);
-
-    if (!plantedChanged && !repeatChanged) return true;
-
-    try {
-      if (planting) {
-        if (plantedChanged) {
-          await _saveList(prefs, _plantedWordsKey, planted);
-        }
-
-        if (repeatChanged) {
-          await _saveList(prefs, _repeatWordsKey, repeat);
-        }
-      } else {
-        if (repeatChanged) {
-          await _saveList(prefs, _repeatWordsKey, repeat);
-        }
-
-        if (plantedChanged) {
-          await _saveList(prefs, _plantedWordsKey, planted);
-        }
-      }
-    } catch (error) {
-      debugPrint('Collection save failed: $error');
-
-      try {
-        await _saveList(prefs, _plantedWordsKey, oldPlanted);
-        await _saveList(prefs, _repeatWordsKey, oldRepeat);
-      } catch (rollbackError) {
-        debugPrint('Collection recovery failed: $rollbackError');
-        _isLoaded = false;
-        await prefs.reload();
-        await load();
-        await WidgetService.updateGardenSafely();
-      }
-
-      return false;
-    }
-
-    _plantedWords
-      ..clear()
-      ..addAll(planted);
-
-    _repeatWords
-      ..clear()
-      ..addAll(repeat);
-
-    notifyListeners();
-
-    if (plantedChanged) {
-      await WidgetService.updateGardenSafely();
-    }
-
-    return true;
   }
 }

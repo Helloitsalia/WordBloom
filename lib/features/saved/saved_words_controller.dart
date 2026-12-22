@@ -1,12 +1,13 @@
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'saved_words_repository.dart';
 
 class SavedWordsController extends ChangeNotifier {
   SavedWordsController._();
 
   static final SavedWordsController instance = SavedWordsController._();
 
-  static const String _storageKey = 'wordbloom_saved_word_ids';
+  final SavedWordsRepository _repository = SavedWordsRepository.instance;
 
   final Set<String> _savedIds = {};
 
@@ -39,14 +40,23 @@ class SavedWordsController extends ChangeNotifier {
   }
 
   Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
+    final ids = await _repository.loadSavedIds();
+
+    _applySnapshot(ids);
+  }
+
+  void _applySnapshot(Set<String> ids) {
+    final changed = !_isLoaded || !setEquals(_savedIds, ids);
 
     _savedIds
       ..clear()
-      ..addAll(prefs.getStringList(_storageKey) ?? []);
+      ..addAll(ids);
 
     _isLoaded = true;
-    notifyListeners();
+
+    if (changed) {
+      notifyListeners();
+    }
   }
 
   Future<void> toggleSaved(String wordId) {
@@ -59,25 +69,9 @@ class SavedWordsController extends ChangeNotifier {
     try {
       await loadSavedWords();
 
-      final updatedIds = {..._savedIds};
+      final updatedIds = await _repository.toggleSaved(wordId);
 
-      if (!updatedIds.remove(wordId)) {
-        updatedIds.add(wordId);
-      }
-
-      final prefs = await SharedPreferences.getInstance();
-
-      final saved = await prefs.setStringList(_storageKey, updatedIds.toList());
-
-      if (!saved) {
-        throw StateError('Could not save bookmarks.');
-      }
-
-      _savedIds
-        ..clear()
-        ..addAll(updatedIds);
-
-      notifyListeners();
+      _applySnapshot(updatedIds);
     } catch (error) {
       debugPrint('Could not save bookmarks: $error');
     }
