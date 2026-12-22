@@ -12,6 +12,7 @@ class LearningProgressController extends ChangeNotifier {
   static const String _correctWordsKey = 'wordbloom_correctly_practiced_words';
 
   static const String _plantedWordsKey = 'wordbloom_planted_words';
+
   static const String _repeatWordsKey = 'wordbloom_repeat_words';
 
   final Set<String> _correctWords = {};
@@ -19,233 +20,228 @@ class LearningProgressController extends ChangeNotifier {
   final Set<String> _repeatWords = {};
 
   bool _isLoaded = false;
+  Future<void>? _loading;
+  Future<void> _pendingOperation = Future<void>.value();
 
   bool get isLoaded => _isLoaded;
 
-  // Quiz history
   int get correctlyPracticedCount => _correctWords.length;
 
-  bool hasPracticedCorrectly(String wordId) {
-    return _correctWords.contains(wordId);
-  }
+  bool hasPracticedCorrectly(String wordId) => _correctWords.contains(wordId);
 
-  // Manual learning progress
   int get learnedWordsCount => _plantedWords.length;
 
-  bool isPlanted(String wordId) {
-    return _plantedWords.contains(wordId);
-  }
+  bool isPlanted(String wordId) => _plantedWords.contains(wordId);
 
-  // Words saved for future repetition.
   int get repeatWordsCount => _repeatWords.length;
 
-  bool isInRepeat(String wordId) {
-    return _repeatWords.contains(wordId);
-  }
+  bool isInRepeat(String wordId) => _repeatWords.contains(wordId);
 
   Set<String> get repeatWordIds => Set.unmodifiable(_repeatWords);
 
   Future<void> load() async {
     if (_isLoaded) return;
 
+    final loading = _loading ??= _load();
+
+    try {
+      await loading;
+    } finally {
+      if (identical(_loading, loading)) {
+        _loading = null;
+      }
+    }
+  }
+
+  Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
+
+    final correct = (prefs.getStringList(_correctWordsKey) ?? []).toSet();
+
+    final planted = (prefs.getStringList(_plantedWordsKey) ?? []).toSet();
+
+    final repeat = (prefs.getStringList(_repeatWordsKey) ?? []).toSet();
+
+    // Recover overlapping collections.
+    // Preserve planted status when the previous intent is unknown.
+    final overlap = planted.intersection(repeat);
+
+    if (overlap.isNotEmpty) {
+      repeat.removeAll(overlap);
+      await _saveList(prefs, _repeatWordsKey, repeat);
+    }
 
     _correctWords
       ..clear()
-      ..addAll(prefs.getStringList(_correctWordsKey) ?? []);
+      ..addAll(correct);
 
     _plantedWords
       ..clear()
-      ..addAll(prefs.getStringList(_plantedWordsKey) ?? []);
+      ..addAll(planted);
 
     _repeatWords
       ..clear()
-      ..addAll(prefs.getStringList(_repeatWordsKey) ?? []);
+      ..addAll(repeat);
 
     _isLoaded = true;
     notifyListeners();
   }
 
-  // Record a correct quiz answer without planting the word.
-  Future<bool> recordCorrectWord(String wordId) async {
-    await load();
+  Future<void> _saveList(
+    SharedPreferences prefs,
+    String key,
+    Set<String> values,
+  ) async {
+    final saved = await prefs.setStringList(key, values.toList());
 
-    if (_correctWords.contains(wordId)) {
-      return true;
-    }
-
-    _correctWords.add(wordId);
-    notifyListeners();
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-
-      final saved = await prefs.setStringList(
-        _correctWordsKey,
-        _correctWords.toList(),
-      );
-
-      if (!saved) {
-        throw StateError('Could not save correct word history.');
-      }
-
-      return true;
-    } catch (error) {
-      _correctWords.remove(wordId);
-      notifyListeners();
-
-      debugPrint('Could not save correct word history: $error');
-      return false;
+    if (!saved) {
+      throw StateError('Could not save $key.');
     }
   }
 
-  // Manually plant a word in the Garden.
-  Future<bool> plantWord(String wordId) async {
-    await load();
-
-    if (_plantedWords.contains(wordId)) {
-      return removeFromRepeat(wordId);
-    }
-
-    _plantedWords.add(wordId);
-    notifyListeners();
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-
-      final saved = await prefs.setStringList(
-        _plantedWordsKey,
-        _plantedWords.toList(),
-      );
-
-      if (!saved) {
-        throw StateError('Could not save planted word.');
+  Future<bool> _enqueue(Future<bool> Function() operation) {
+    final result = _pendingOperation.then<bool>((_) async {
+      try {
+        await load();
+        return await operation();
+      } catch (error) {
+        debugPrint('Learning operation failed: $error');
+        return false;
       }
+    });
 
-      await WidgetService.updateGardenSafely();
+    _pendingOperation = result.then<void>((_) {});
 
-      return await removeFromRepeat(wordId);
-    } catch (error) {
-      _plantedWords.remove(wordId);
-      notifyListeners();
-
-      debugPrint('Could not plant word: $error');
-      return false;
-    }
+    return result;
   }
 
-  // Save a word for future repetition.
-  Future<bool> addToRepeat(String wordId) async {
-    await load();
+  Future<bool> recordCorrectWord(String wordId) {
+    return _enqueue(() async {
+      if (_correctWords.contains(wordId)) return true;
 
-    // Already planted words do not need regular repetition.
-    if (_plantedWords.contains(wordId)) return false;
+      final updated = {..._correctWords, wordId};
 
-    if (_repeatWords.contains(wordId)) return true;
-
-    _repeatWords.add(wordId);
-    notifyListeners();
-
-    try {
       final prefs = await SharedPreferences.getInstance();
-      final saved = await prefs.setStringList(
-        _repeatWordsKey,
-        _repeatWords.toList(),
-      );
 
-      if (!saved) {
-        throw StateError('Could not save Repeat word.');
-      }
+      await _saveList(prefs, _correctWordsKey, updated);
 
+      _correctWords
+        ..clear()
+        ..addAll(updated);
+
+      notifyListeners();
       return true;
-    } catch (error) {
-      _repeatWords.remove(wordId);
-      notifyListeners();
-
-      debugPrint('Could not add word to Repeat: $error');
-      return false;
-    }
+    });
   }
 
-  // Remove a word from Repeat.
-  Future<bool> removeFromRepeat(String wordId) async {
-    await load();
+  Future<bool> plantWord(String wordId) {
+    return _enqueue(() async {
+      final planted = {..._plantedWords, wordId};
+      final repeat = {..._repeatWords}..remove(wordId);
 
-    if (!_repeatWords.contains(wordId)) return true;
+      return _saveCollections(planted: planted, repeat: repeat, planting: true);
+    });
+  }
 
-    _repeatWords.remove(wordId);
-    notifyListeners();
+  Future<bool> addToRepeat(String wordId) {
+    return _enqueue(() async {
+      if (_plantedWords.contains(wordId)) return false;
+      if (_repeatWords.contains(wordId)) return true;
 
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final saved = await prefs.setStringList(
-        _repeatWordsKey,
-        _repeatWords.toList(),
+      return _saveCollections(
+        planted: {..._plantedWords},
+        repeat: {..._repeatWords, wordId},
+        planting: false,
       );
-
-      if (!saved) {
-        throw StateError('Could not remove Repeat word.');
-      }
-
-      return true;
-    } catch (error) {
-      _repeatWords.add(wordId);
-      notifyListeners();
-
-      debugPrint('Could not remove word from Repeat: $error');
-      return false;
-    }
+    });
   }
 
-  // Move a previously learned word back to Repeat after a wrong answer.
-  Future<bool> movePlantedWordToRepeat(String wordId) async {
-    await load();
+  Future<bool> removeFromRepeat(String wordId) {
+    return _enqueue(() async {
+      if (!_repeatWords.contains(wordId)) return true;
 
-    if (!_plantedWords.contains(wordId)) {
-      return addToRepeat(wordId);
-    }
+      return _saveCollections(
+        planted: {..._plantedWords},
+        repeat: {..._repeatWords}..remove(wordId),
+        planting: false,
+      );
+    });
+  }
+
+  Future<bool> movePlantedWordToRepeat(String wordId) {
+    return _enqueue(() async {
+      return _saveCollections(
+        planted: {..._plantedWords}..remove(wordId),
+        repeat: {..._repeatWords, wordId},
+        planting: false,
+      );
+    });
+  }
+
+  Future<bool> _saveCollections({
+    required Set<String> planted,
+    required Set<String> repeat,
+    required bool planting,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final oldPlanted = {..._plantedWords};
+    final oldRepeat = {..._repeatWords};
+
+    final plantedChanged = !setEquals(oldPlanted, planted);
+    final repeatChanged = !setEquals(oldRepeat, repeat);
+
+    if (!plantedChanged && !repeatChanged) return true;
 
     try {
-      final prefs = await SharedPreferences.getInstance();
-
-      // First, make sure the word is safely stored in Repeat.
-      if (!_repeatWords.contains(wordId)) {
-        final updatedRepeat = {..._repeatWords, wordId};
-
-        final repeatSaved = await prefs.setStringList(
-          _repeatWordsKey,
-          updatedRepeat.toList(),
-        );
-
-        if (!repeatSaved) {
-          throw StateError('Could not save word to Repeat.');
+      if (planting) {
+        if (plantedChanged) {
+          await _saveList(prefs, _plantedWordsKey, planted);
         }
 
-        _repeatWords.add(wordId);
+        if (repeatChanged) {
+          await _saveList(prefs, _repeatWordsKey, repeat);
+        }
+      } else {
+        if (repeatChanged) {
+          await _saveList(prefs, _repeatWordsKey, repeat);
+        }
+
+        if (plantedChanged) {
+          await _saveList(prefs, _plantedWordsKey, planted);
+        }
       }
-
-      // Only remove the word from Garden after Repeat is saved.
-      final updatedGarden = {..._plantedWords}..remove(wordId);
-
-      final gardenSaved = await prefs.setStringList(
-        _plantedWordsKey,
-        updatedGarden.toList(),
-      );
-
-      if (!gardenSaved) {
-        throw StateError('Could not remove word from Garden.');
-      }
-
-      _plantedWords.remove(wordId);
-      notifyListeners();
-
-      await WidgetService.updateGardenSafely();
-
-      return true;
     } catch (error) {
-      debugPrint('Could not move planted word to Repeat: $error');
-      notifyListeners();
+      debugPrint('Collection save failed: $error');
+
+      try {
+        await _saveList(prefs, _plantedWordsKey, oldPlanted);
+        await _saveList(prefs, _repeatWordsKey, oldRepeat);
+      } catch (rollbackError) {
+        debugPrint('Collection recovery failed: $rollbackError');
+        _isLoaded = false;
+        await prefs.reload();
+        await load();
+        await WidgetService.updateGardenSafely();
+      }
+
       return false;
     }
+
+    _plantedWords
+      ..clear()
+      ..addAll(planted);
+
+    _repeatWords
+      ..clear()
+      ..addAll(repeat);
+
+    notifyListeners();
+
+    if (plantedChanged) {
+      await WidgetService.updateGardenSafely();
+    }
+
+    return true;
   }
 }

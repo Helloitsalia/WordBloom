@@ -11,6 +11,8 @@ class SavedWordsController extends ChangeNotifier {
   final Set<String> _savedIds = {};
 
   bool _isLoaded = false;
+  Future<void>? _loading;
+  Future<void> _pendingOperation = Future<void>.value();
 
   bool get isLoaded => _isLoaded;
 
@@ -25,44 +27,58 @@ class SavedWordsController extends ChangeNotifier {
   Future<void> loadSavedWords() async {
     if (_isLoaded) return;
 
+    final loading = _loading ??= _load();
+
+    try {
+      await loading;
+    } finally {
+      if (identical(_loading, loading)) {
+        _loading = null;
+      }
+    }
+  }
+
+  Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    final storedIds = prefs.getStringList(_storageKey) ?? [];
 
     _savedIds
       ..clear()
-      ..addAll(storedIds);
+      ..addAll(prefs.getStringList(_storageKey) ?? []);
 
     _isLoaded = true;
     notifyListeners();
   }
 
-  Future<void> toggleSaved(String wordId) async {
-    if (!_isLoaded) {
-      await loadSavedWords();
-    }
+  Future<void> toggleSaved(String wordId) {
+    _pendingOperation = _pendingOperation.then((_) => _toggleSaved(wordId));
 
-    final wasSaved = _savedIds.contains(wordId);
+    return _pendingOperation;
+  }
 
-    if (wasSaved) {
-      _savedIds.remove(wordId);
-    } else {
-      _savedIds.add(wordId);
-    }
-
-    notifyListeners();
-
+  Future<void> _toggleSaved(String wordId) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
+      await loadSavedWords();
 
-      await prefs.setStringList(_storageKey, _savedIds.toList());
-    } catch (error) {
-      if (wasSaved) {
-        _savedIds.add(wordId);
-      } else {
-        _savedIds.remove(wordId);
+      final updatedIds = {..._savedIds};
+
+      if (!updatedIds.remove(wordId)) {
+        updatedIds.add(wordId);
       }
 
+      final prefs = await SharedPreferences.getInstance();
+
+      final saved = await prefs.setStringList(_storageKey, updatedIds.toList());
+
+      if (!saved) {
+        throw StateError('Could not save bookmarks.');
+      }
+
+      _savedIds
+        ..clear()
+        ..addAll(updatedIds);
+
       notifyListeners();
+    } catch (error) {
       debugPrint('Could not save bookmarks: $error');
     }
   }
