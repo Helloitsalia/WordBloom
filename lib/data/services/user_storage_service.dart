@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'user_database_service.dart';
 import 'user_data_migration_service.dart';
 import 'user_data_maintenance_service.dart';
+import 'legacy_preferences_cleanup_service.dart';
 
 class UserStorageService {
   UserStorageService._();
@@ -45,6 +46,12 @@ class UserStorageService {
   }
 
   static Future<void> _runMaintenance() async {
+    try {
+      await LegacyPreferencesCleanupService.run();
+    } catch (error) {
+      debugPrint('Legacy preference cleanup failed: $error');
+    }
+
     try {
       await UserDataMaintenanceService.run();
     } catch (error) {
