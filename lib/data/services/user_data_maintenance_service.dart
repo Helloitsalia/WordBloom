@@ -37,14 +37,14 @@ class UserDataMaintenanceService {
     return DateTime.utc(targetMonth.year, targetMonth.month, day);
   }
 
-  static Future<void> run({DateTime? date}) async {
+  static Future<void> run({DateTime? date, Database? database}) async {
     final today = _calendarDay(date ?? DateTime.now());
     final todayKey = _dateKey(today);
 
     final cutoff = retentionCutoff(today);
     final cutoffKey = _dateKey(cutoff);
 
-    final db = await UserDatabaseService.instance.database;
+    final db = database ?? await UserDatabaseService.instance.database;
 
     await db.transaction((txn) async {
       // Never prune data before legacy migration succeeds.

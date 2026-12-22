@@ -16,8 +16,8 @@ class UserDataMigrationService {
     return date != null && date.toIso8601String().substring(0, 10) == value;
   }
 
-  static Future<void> migrate() async {
-    final db = await UserDatabaseService.instance.database;
+  static Future<void> migrate({Database? database}) async {
+    final db = database ?? await UserDatabaseService.instance.database;
     final prefs = await SharedPreferences.getInstance();
 
     await prefs.reload();

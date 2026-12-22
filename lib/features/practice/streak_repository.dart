@@ -1,3 +1,5 @@
+import 'package:sqflite/sqflite.dart';
+
 import '../../data/services/user_database_service.dart';
 
 class StreakSnapshot {
@@ -13,7 +15,13 @@ class StreakSnapshot {
 }
 
 class StreakRepository {
-  StreakRepository._();
+  StreakRepository._([this._database]);
+
+  factory StreakRepository.forTesting({required Database database}) {
+    return StreakRepository._(database);
+  }
+
+  final Database? _database;
 
   static final StreakRepository instance = StreakRepository._();
 
@@ -33,7 +41,7 @@ class StreakRepository {
 
     final yesterday = today.subtract(const Duration(days: 1));
 
-    final db = await UserDatabaseService.instance.database;
+    final db = _database ?? await UserDatabaseService.instance.database;
 
     return db.transaction((txn) async {
       final rows = await txn.query(

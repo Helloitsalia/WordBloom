@@ -49,7 +49,19 @@ class PracticeAnswerResult {
 }
 
 class PracticeRepository {
-  PracticeRepository._();
+  PracticeRepository._([this._database, this._clock]);
+
+  factory PracticeRepository.forTesting({
+    required Database database,
+    required DateTime Function() clock,
+  }) {
+    return PracticeRepository._(database, clock);
+  }
+
+  final Database? _database;
+  final DateTime Function()? _clock;
+
+  DateTime _now() => _clock?.call() ?? DateTime.now();
 
   static final PracticeRepository instance = PracticeRepository._();
 
@@ -74,8 +86,8 @@ class PracticeRepository {
   }
 
   Future<PracticeSnapshot> loadPractice() async {
-    final date = dateKey();
-    final db = await UserDatabaseService.instance.database;
+    final date = dateKey(_now());
+    final db = _database ?? await UserDatabaseService.instance.database;
 
     return _readPractice(db, date);
   }
@@ -178,8 +190,8 @@ class PracticeRepository {
       throw ArgumentError('Invalid submission ID.');
     }
 
-    final date = dateKey();
-    final db = await UserDatabaseService.instance.database;
+    final date = dateKey(_now());
+    final db = _database ?? await UserDatabaseService.instance.database;
 
     return db.transaction((txn) async {
       // Recover a committed submission before checking
@@ -299,8 +311,8 @@ class PracticeRepository {
   }
 
   Future<PracticeSnapshot> grantRewardedQuestions() async {
-    final date = dateKey();
-    final db = await UserDatabaseService.instance.database;
+    final date = dateKey(_now());
+    final db = _database ?? await UserDatabaseService.instance.database;
 
     return db.transaction((txn) async {
       await _ensurePracticeDay(txn, date);
@@ -334,8 +346,8 @@ class PracticeRepository {
       throw StateError('Daily question reset is available only in debug mode.');
     }
 
-    final date = dateKey();
-    final db = await UserDatabaseService.instance.database;
+    final date = dateKey(_now());
+    final db = _database ?? await UserDatabaseService.instance.database;
 
     return db.transaction((txn) async {
       await _ensurePracticeDay(txn, date);

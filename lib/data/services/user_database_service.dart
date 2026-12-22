@@ -2,7 +2,17 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 class UserDatabaseService {
-  UserDatabaseService._();
+  UserDatabaseService._({this._factory, this._databasePath});
+
+  factory UserDatabaseService.forTesting({
+    required DatabaseFactory factory,
+    required String databasePath,
+  }) {
+    return UserDatabaseService._(factory: factory, databasePath: databasePath);
+  }
+
+  final DatabaseFactory? _factory;
+  final String? _databasePath;
 
   static final UserDatabaseService instance = UserDatabaseService._();
 
@@ -25,13 +35,19 @@ class UserDatabaseService {
   }
 
   Future<Database> _openDatabase() async {
-    final databasePath = p.join(await getDatabasesPath(), _databaseName);
+    final factory = _factory ?? databaseFactory;
 
-    return openDatabase(
+    final databasePath =
+        _databasePath ??
+        p.join(await factory.getDatabasesPath(), _databaseName);
+
+    return factory.openDatabase(
       databasePath,
-      version: _databaseVersion,
-      onCreate: _createSchema,
-      onUpgrade: _upgradeSchema,
+      options: OpenDatabaseOptions(
+        version: _databaseVersion,
+        onCreate: _createSchema,
+        onUpgrade: _upgradeSchema,
+      ),
     );
   }
 
