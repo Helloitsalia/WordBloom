@@ -304,4 +304,139 @@ void main() {
     expect((await db.query('saved_words')).length, 2);
     expect((await db.query('learning_progress')).length, 3);
   });
+
+  test('filters blank learning and saved word IDs', () async {
+    SharedPreferences.setMockInitialValues({
+      'wordbloom_planted_words': <String>['', ' ', 'word_a'],
+      'wordbloom_repeat_words': <String>['', '\t', 'word_b'],
+      'wordbloom_correctly_practiced_words': <String>['', '  ', 'word_a'],
+      'wordbloom_saved_word_ids': <String>['', '\n', 'word_c'],
+    });
+
+    await migrate();
+
+    final learning = await db.query('learning_progress', orderBy: 'word_id');
+
+    expect(learning, [
+      {'word_id': 'word_a', 'status': 'planted', 'practiced_correctly': 1},
+      {'word_id': 'word_b', 'status': 'repeat', 'practiced_correctly': 0},
+    ]);
+
+    final saved = await db.query('saved_words');
+
+    expect(saved.single['word_id'], 'word_c');
+    expect(await migrationCompleted(), isTrue);
+  });
+
+  test('filters whitespace-only scoring IDs', () async {
+    SharedPreferences.setMockInitialValues({
+      'wordbloom_scored_questions': <String>[
+        '2026-12-20: ',
+        '2026-12-21:\t',
+        '2026-12-22:word_a',
+      ],
+    });
+
+    await migrate();
+
+    expect(await db.query('scored_words'), [
+      {'activity_date': '2026-12-22', 'word_id': 'word_a'},
+    ]);
+
+    expect(await db.query('activity_days'), [
+      {'activity_date': '2026-12-22'},
+    ]);
+  });
+
+  test('preserves nonblank word IDs exactly', () async {
+    SharedPreferences.setMockInitialValues({
+      'wordbloom_saved_word_ids': <String>[
+        'wb_c1_0022',
+        'wb_ox_02552',
+        'Word_C',
+      ],
+    });
+
+    await migrate();
+
+    final saved = await db.query('saved_words');
+
+    expect(saved.map((row) => row['word_id']).toSet(), {
+      'wb_c1_0022',
+      'wb_ox_02552',
+      'Word_C',
+    });
+  });
+
+  test('rejects incorrectly typed list preferences', () async {
+    SharedPreferences.setMockInitialValues({
+      'wordbloom_saved_word_ids': 'invalid_list',
+      'wordbloom_leaf_balance': 12,
+    });
+
+    await expectLater(migrate(), throwsA(isA<StateError>()));
+
+    expect(await migrationCompleted(), isFalse);
+    expect(await db.query('saved_words'), isEmpty);
+    expect(await balance(), 0);
+
+    final prefs = await SharedPreferences.getInstance();
+
+    expect(prefs.getString('wordbloom_saved_word_ids'), 'invalid_list');
+
+    expect(prefs.getInt('wordbloom_leaf_balance'), 12);
+  });
+
+  test('rejects incorrectly typed integer preferences', () async {
+    SharedPreferences.setMockInitialValues({
+      'wordbloom_leaf_balance': '12',
+      'wordbloom_saved_word_ids': <String>['word_a'],
+    });
+
+    await expectLater(migrate(), throwsA(isA<StateError>()));
+
+    expect(await migrationCompleted(), isFalse);
+    expect(await db.query('saved_words'), isEmpty);
+    expect(await balance(), 0);
+  });
+
+  test('rejects incorrectly typed date preferences', () async {
+    SharedPreferences.setMockInitialValues({
+      'wordbloom_practice_date': 20261222,
+      'wordbloom_practice_used': 3,
+    });
+
+    await expectLater(migrate(), throwsA(isA<StateError>()));
+
+    expect(await migrationCompleted(), isFalse);
+    expect(await db.query('daily_practice'), isEmpty);
+  });
+
+  test('rejects invalid migration marker and allows safe retry', () async {
+    seedLegacyData();
+
+    await db.insert('app_metadata', {
+      'key': 'legacy_preferences_migration_v1',
+      'value': 'incomplete',
+    });
+
+    await expectLater(migrate(), throwsA(isA<StateError>()));
+
+    expect(await migrationCompleted(), isFalse);
+    expect(await balance(), 0);
+    expect(await db.query('learning_progress'), isEmpty);
+
+    await db.delete(
+      'app_metadata',
+      where: 'key = ?',
+      whereArgs: ['legacy_preferences_migration_v1'],
+    );
+
+    await migrate();
+
+    expect(await migrationCompleted(), isTrue);
+    expect(await balance(), 12);
+    expect((await db.query('saved_words')).length, 2);
+    expect((await db.query('learning_progress')).length, 3);
+  });
 }

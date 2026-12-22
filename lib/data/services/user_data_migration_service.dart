@@ -6,6 +6,46 @@ import 'user_database_service.dart';
 class UserDataMigrationService {
   static const String _migrationKey = 'legacy_preferences_migration_v1';
 
+  static bool _isValidWordId(String value) {
+    return value.trim().isNotEmpty;
+  }
+
+  static List<String> _readStringList(SharedPreferences prefs, String key) {
+    final value = prefs.get(key);
+
+    if (value == null) return [];
+
+    if (value is! List || value.any((item) => item is! String)) {
+      throw StateError('Invalid legacy preference type: $key');
+    }
+
+    return value.cast<String>().toList();
+  }
+
+  static int _readInt(SharedPreferences prefs, String key) {
+    final value = prefs.get(key);
+
+    if (value == null) return 0;
+
+    if (value is! int) {
+      throw StateError('Invalid legacy preference type: $key');
+    }
+
+    return value;
+  }
+
+  static String? _readString(SharedPreferences prefs, String key) {
+    final value = prefs.get(key);
+
+    if (value == null) return null;
+
+    if (value is! String) {
+      throw StateError('Invalid legacy preference type: $key');
+    }
+
+    return value;
+  }
+
   static bool _isValidDate(String value) {
     if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) {
       return false;
@@ -30,35 +70,46 @@ class UserDataMigrationService {
         limit: 1,
       );
 
-      if (completed.isNotEmpty) return;
+      if (completed.isNotEmpty) {
+        if (completed.single['value'] == 'completed') return;
 
-      final planted = (prefs.getStringList('wordbloom_planted_words') ?? [])
-          .toSet();
+        throw StateError('Invalid user data migration marker.');
+      }
 
-      final repeat = (prefs.getStringList('wordbloom_repeat_words') ?? [])
-          .toSet();
+      final planted = (_readStringList(
+        prefs,
+        'wordbloom_planted_words',
+      )).where(_isValidWordId).toSet();
 
-      final correct =
-          (prefs.getStringList('wordbloom_correctly_practiced_words') ?? [])
-              .toSet();
+      final repeat = (_readStringList(
+        prefs,
+        'wordbloom_repeat_words',
+      )).where(_isValidWordId).toSet();
 
-      final saved = (prefs.getStringList('wordbloom_saved_word_ids') ?? [])
-          .toSet();
+      final correct = (_readStringList(
+        prefs,
+        'wordbloom_correctly_practiced_words',
+      )).where(_isValidWordId).toSet();
 
-      final balance = prefs.getInt('wordbloom_leaf_balance') ?? 0;
+      final saved = (_readStringList(
+        prefs,
+        'wordbloom_saved_word_ids',
+      )).where(_isValidWordId).toSet();
 
-      final scored = prefs.getStringList('wordbloom_scored_questions') ?? [];
+      final balance = _readInt(prefs, 'wordbloom_leaf_balance');
 
-      final activityDays =
-          (prefs.getStringList('wordbloom_activity_days') ?? [])
-              .where(_isValidDate)
-              .toSet();
+      final scored = _readStringList(prefs, 'wordbloom_scored_questions');
 
-      final practiceDate = prefs.getString('wordbloom_practice_date');
+      final activityDays = (_readStringList(
+        prefs,
+        'wordbloom_activity_days',
+      )).where(_isValidDate).toSet();
 
-      final used = prefs.getInt('wordbloom_practice_used') ?? 0;
+      final practiceDate = _readString(prefs, 'wordbloom_practice_date');
 
-      final bonus = prefs.getInt('wordbloom_practice_bonus') ?? 0;
+      final used = _readInt(prefs, 'wordbloom_practice_used');
+
+      final bonus = _readInt(prefs, 'wordbloom_practice_bonus');
 
       // Resolve legacy overlap in favor of planted status.
       repeat.removeAll(planted);
@@ -104,7 +155,7 @@ class UserDataMigrationService {
         final date = entry.substring(0, separator);
         final wordId = entry.substring(separator + 1);
 
-        if (!_isValidDate(date) || wordId.isEmpty) {
+        if (!_isValidDate(date) || !_isValidWordId(wordId)) {
           continue;
         }
 
