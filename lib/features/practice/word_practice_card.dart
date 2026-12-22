@@ -713,6 +713,9 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
                     setState(() {
                       _sessionComplete = false;
                       _hasChecked = false;
+                      _submissionId = null;
+                      _selectedAnswer = null;
+                      _saveFailed = false;
                     });
                   },
             icon: Icon(
