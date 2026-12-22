@@ -90,7 +90,7 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
       width: size,
       height: size,
       fit: BoxFit.contain,
-      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
     );
   }
 

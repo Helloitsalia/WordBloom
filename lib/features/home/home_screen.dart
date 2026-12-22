@@ -7,7 +7,6 @@ import '../../data/services/vocabulary_repository.dart';
 import '../../data/services/widget_service.dart';
 import '../../shared/widgets/leaf_balance_badge.dart';
 import '../practice/word_practice_card.dart';
-import '../settings/settings_screen.dart';
 import 'widgets/daily_word_card.dart';
 import 'widgets/garden_progress_card.dart';
 
@@ -22,54 +21,30 @@ class _HomeScreenState extends State<HomeScreen> {
   late Future<List<VocabularyWord>> _wordsFuture;
 
   bool _isPracticing = false;
-  bool _openingSettings = false;
 
   @override
   void initState() {
     super.initState();
+
+    CollectionPreferences.changes.addListener(_onCollectionsChanged);
+
     _wordsFuture = _loadWordsAndSyncWidget();
   }
 
-  Future<void> _openSettings() async {
-    if (_openingSettings || _isPracticing) return;
+  @override
+  void dispose() {
+    CollectionPreferences.changes.removeListener(_onCollectionsChanged);
 
-    _openingSettings = true;
+    super.dispose();
+  }
 
-    try {
-      final previous = await CollectionPreferences.loadSelectedCollections();
+  void _onCollectionsChanged() {
+    if (!mounted) return;
 
-      if (!mounted) return;
-
-      await Navigator.of(
-        context,
-      ).push<void>(MaterialPageRoute(builder: (_) => const SettingsScreen()));
-
-      if (!mounted) return;
-
-      final current = await CollectionPreferences.loadSelectedCollections();
-
-      if (!mounted) return;
-
-      final changed =
-          previous.length != current.length || !previous.containsAll(current);
-
-      if (changed) {
-        setState(() {
-          _isPracticing = false;
-          _wordsFuture = _loadWordsAndSyncWidget();
-        });
-      }
-    } catch (_) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not load settings. Please try again.'),
-        ),
-      );
-    } finally {
-      _openingSettings = false;
-    }
+    setState(() {
+      _isPracticing = false;
+      _wordsFuture = _loadWordsAndSyncWidget();
+    });
   }
 
   Future<List<VocabularyWord>> _loadWordsAndSyncWidget() async {
@@ -113,16 +88,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildWelcomeHeader(bool compact) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 14 : 18,
-        vertical: compact ? 10 : 14,
-      ),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF7F0),
-        borderRadius: BorderRadius.circular(20),
-      ),
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 4, vertical: compact ? 10 : 16),
       child: const Row(
         children: [
           Expanded(
@@ -130,25 +97,25 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Hello, little gardener! 🌱',
+                  'Hello, gardener!',
                   style: TextStyle(
                     color: AppColors.sageDark,
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                SizedBox(height: 3),
+                SizedBox(height: 5),
                 Text(
-                  'Ready to grow a little today?',
+                  'Ready to grow today?',
                   style: TextStyle(
                     color: AppColors.sageSecondary,
-                    fontSize: 12,
+                    fontSize: 13,
                   ),
                 ),
               ],
             ),
           ),
-          SizedBox(width: 8),
+          SizedBox(width: 12),
           LeafBalanceBadge(),
         ],
       ),
@@ -205,26 +172,34 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 50,
-        centerTitle: true,
-        titleSpacing: 0,
-        title: Image.asset(
-          'assets/images/branding/wordbloom_logo.png',
-          height: 44,
-          fit: BoxFit.contain,
-          semanticLabel: 'WordBloom',
+        toolbarHeight: 64,
+        centerTitle: false,
+        titleSpacing: 20,
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.eco_outlined, color: AppColors.sagePrimary, size: 28),
+            SizedBox(width: 8),
+            Text.rich(
+              TextSpan(
+                text: 'Word',
+                style: TextStyle(
+                  color: AppColors.sageDark,
+                  fontSize: 25,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.8,
+                ),
+                children: [
+                  TextSpan(
+                    text: 'Bloom',
+                    style: TextStyle(color: AppColors.sagePrimary),
+                  ),
+                ],
+              ),
+              semanticsLabel: 'WordBloom',
+            ),
+          ],
         ),
-        actions: [
-          IconButton(
-            tooltip: _isPracticing
-                ? 'Return to Today\'s Word to open Settings'
-                : 'Settings',
-            onPressed: _isPracticing ? null : _openSettings,
-            icon: const Icon(Icons.settings_outlined),
-            color: AppColors.sagePrimary,
-          ),
-          const SizedBox(width: 4),
-        ],
       ),
       body: SafeArea(
         child: LayoutBuilder(

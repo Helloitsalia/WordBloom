@@ -1,11 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../data/models/widget_theme.dart';
 import '../../data/services/collection_preferences.dart';
-import '../../data/services/widget_theme_preferences.dart';
 import '../onboarding/onboarding_page.dart';
 import 'widget_appearance_screen.dart';
+import '../../shared/widgets/bloom_page_header.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -24,7 +23,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _collectionsFuture = CollectionPreferences.loadSelectedCollections();
   }
 
-  String _collectionLabel(Set<String> selected) {
+  List<String> _collectionLabels(Set<String> selected) {
     final labels = <String>[];
 
     if (selected.contains(CollectionPreferences.everydayEnglish)) {
@@ -35,7 +34,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       labels.add('Bookworm');
     }
 
-    return labels.join(' & ');
+    return labels;
   }
 
   Future<void> _editCollections(Set<String> selected) async {
@@ -64,28 +63,147 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _sectionTitle(String title) {
+    return Text(
+      title,
+      style: const TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+        color: AppColors.sageDark,
+      ),
+    );
+  }
+
+  Widget _buildChip(String label, Color foreground) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.sageBackground,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+          color: foreground,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSettingsCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color background,
+    required Color foreground,
+    required List<String> chips,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: AppColors.sageBackground,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(icon, color: foreground, size: 25),
+                  ),
+                  const Spacer(),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: foreground,
+                    size: 25,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: foreground,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                subtitle,
+                style: TextStyle(fontSize: 13, color: foreground, height: 1.4),
+              ),
+              if (chips.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: chips
+                      .map((label) => _buildChip(label, foreground))
+                      .toList(),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return const BloomPageHeader(
+      title: 'Settings',
+      subtitle: 'Make WordBloom yours.',
+    );
+  }
+
+  Widget _buildFooter() {
+    return const Column(
+      children: [
+        Icon(Icons.eco_rounded, size: 30, color: AppColors.sagePrimary),
+        SizedBox(height: 6),
+        Text(
+          'WordBloom',
+          style: TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.w700,
+            color: AppColors.sagePrimary,
+          ),
+        ),
+        SizedBox(height: 4),
+        Text(
+          'Grow a little every day.',
+          style: TextStyle(fontSize: 12, color: AppColors.sageSecondary),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.warmCream,
-      appBar: AppBar(
-        title: const Text('Settings'),
-        backgroundColor: AppColors.warmCream,
-        foregroundColor: AppColors.sageDark,
-      ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
           children: [
-            const Text(
-              'Learning',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: AppColors.sageDark,
-              ),
-            ),
-            const SizedBox(height: 16),
+            _buildHeader(),
+            const SizedBox(height: 28),
+
+            _sectionTitle('Learning'),
+            const SizedBox(height: 12),
+
             FutureBuilder<Set<String>>(
               future: _collectionsFuture,
               builder: (context, snapshot) {
@@ -107,40 +225,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                 final selected = snapshot.data!;
 
-                return ListTile(
-                  leading: const Icon(
-                    Icons.auto_stories_outlined,
-                    color: AppColors.sagePrimary,
-                  ),
-                  title: const Text('My learning collections'),
-                  subtitle: Text(_collectionLabel(selected)),
-                  trailing: const Icon(Icons.chevron_right),
+                return _buildSettingsCard(
+                  title: 'My learning collections',
+                  subtitle: 'Choose the words you want to grow with.',
+                  icon: Icons.auto_stories_outlined,
+                  background: AppColors.sageCard,
+                  foreground: AppColors.sageDark,
+                  chips: _collectionLabels(selected),
                   onTap: () => _editCollections(selected),
                 );
               },
             ),
-            const Divider(),
+
             const SizedBox(height: 24),
-            const Text(
-              'Personalization',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: AppColors.sageDark,
-              ),
-            ),
-            const SizedBox(height: 16),
-            ListTile(
-              leading: const Icon(
-                Icons.palette_outlined,
-                color: AppColors.sagePrimary,
-              ),
-              title: const Text('Widget appearance'),
-              subtitle: const Text('Daily Word, Streak & Garden'),
-              trailing: const Icon(Icons.chevron_right),
+
+            _sectionTitle('Personalization'),
+            const SizedBox(height: 12),
+
+            _buildSettingsCard(
+              title: 'Widget appearance',
+              subtitle: 'Give your home screen a little magic.',
+              icon: Icons.palette_outlined,
+              background: AppColors.lavender,
+              foreground: AppColors.darkPlum,
+              chips: const ['Daily Word', 'Streak', 'Garden'],
               onTap: _editWidgetTheme,
             ),
-            const Divider(),
+
+            const SizedBox(height: 36),
+            _buildFooter(),
           ],
         ),
       ),

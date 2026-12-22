@@ -4,6 +4,8 @@ import '../../core/theme/app_colors.dart';
 import '../../data/models/vocabulary_word.dart';
 import '../../data/services/vocabulary_repository.dart';
 import '../../shared/widgets/expandable_word_card.dart';
+import '../../shared/widgets/bloom_page_header.dart';
+import '../../shared/widgets/bloom_search_bar.dart';
 import '../saved/saved_words_controller.dart';
 import 'learning_progress_controller.dart';
 
@@ -32,6 +34,8 @@ class _GardenScreenState extends State<GardenScreen> {
 
   late final Future<List<VocabularyWord>> _wordsFuture;
 
+  bool get _isSearching => _searchQuery.trim().isNotEmpty;
+
   @override
   void initState() {
     super.initState();
@@ -45,52 +49,119 @@ class _GardenScreenState extends State<GardenScreen> {
     super.dispose();
   }
 
-  String get _sectionTitle {
-    switch (_selectedTab) {
-      case GardenTab.planted:
-        return 'My Planted Words';
-      case GardenTab.repeat:
-        return 'Words to Review';
-      case GardenTab.saved:
-        return 'My Saved Words';
-    }
-  }
-
-  String get _sectionDescription {
-    switch (_selectedTab) {
-      case GardenTab.planted:
-        return '${_learning.learnedWordsCount} words are growing in your Garden.';
-      case GardenTab.repeat:
-        return '${_learning.repeatWordsCount} words are waiting for another practice session.';
-      case GardenTab.saved:
-        return 'Your favorite words, anytime you need them.';
-    }
-  }
-
   String get _emptyMessage {
     switch (_selectedTab) {
       case GardenTab.planted:
-        return 'Your garden is waiting for its first word. 🌱';
+        return 'Your garden is waiting for its first word.';
       case GardenTab.repeat:
-        return 'No words to review yet! 🌻';
+        return 'No words to review yet.';
       case GardenTab.saved:
-        return _saved.savedCount == 0
-            ? 'No saved words yet 🌷\n'
-                  'Explore Discover and bookmark a word!'
-            : 'No matching saved words.';
+        return 'No saved words yet.';
     }
   }
 
-  bool _matchesSelectedTab(VocabularyWord word) {
-    switch (_selectedTab) {
+  bool _belongsToCollection(VocabularyWord word, GardenTab tab) {
+    switch (tab) {
       case GardenTab.planted:
         return _learning.isPlanted(word.id);
       case GardenTab.repeat:
         return _learning.isInRepeat(word.id);
       case GardenTab.saved:
-        return _saved.isSaved(word.id) &&
-            word.word.toLowerCase().contains(_searchQuery.toLowerCase().trim());
+        return _saved.isSaved(word.id);
     }
+  }
+
+  bool _matchesWord(VocabularyWord word) {
+    if (_isSearching) {
+      final query = _searchQuery.trim().toLowerCase();
+
+      final inGarden = GardenTab.values.any(
+        (tab) => _belongsToCollection(word, tab),
+      );
+
+      return inGarden && word.word.toLowerCase().contains(query);
+    }
+
+    return _belongsToCollection(word, _selectedTab);
+  }
+
+  String _collectionLabel(VocabularyWord word) {
+    final labels = <String>[];
+
+    if (_learning.isPlanted(word.id)) {
+      labels.add('Planted');
+    }
+
+    if (_learning.isInRepeat(word.id)) {
+      labels.add('Repeat');
+    }
+
+    if (_saved.isSaved(word.id)) {
+      labels.add('Saved');
+    }
+
+    return labels.join(' \u00B7 ');
+  }
+
+  void _selectCollection(GardenTab tab) {
+    FocusScope.of(context).unfocus();
+    _searchController.clear();
+
+    setState(() {
+      _selectedTab = tab;
+      _searchQuery = '';
+    });
+  }
+
+  Widget _buildCollectionCard({
+    required GardenTab tab,
+    required IconData icon,
+    required int count,
+    required String label,
+  }) {
+    final selected = !_isSearching && _selectedTab == tab;
+
+    final foreground = selected ? Colors.white : AppColors.sagePrimary;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? AppColors.sagePrimary : AppColors.sageCard,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => _selectCollection(tab),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 24, color: foreground),
+                const SizedBox(height: 7),
+                Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 25,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? Colors.white : AppColors.sageDark,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: selected ? Colors.white : AppColors.sageSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -104,136 +175,67 @@ class _GardenScreenState extends State<GardenScreen> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                   sliver: SliverToBoxAdapter(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'My Garden 🌻',
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.sageDark,
-                          ),
+                        const BloomPageHeader(
+                          title: 'Garden',
+                          subtitle: 'Every word is a seed.',
                         ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Grow your vocabulary, one word at a time.',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppColors.sageSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 18),
 
-                        // Existing Garden counters
                         Row(
                           children: [
                             Expanded(
-                              child: _buildCountCard(
-                                assetPath:
-                                    'assets/images/garden/potted_seedling.png',
+                              child: _buildCollectionCard(
+                                tab: GardenTab.planted,
+                                icon: Icons.eco_outlined,
                                 count: _learning.learnedWordsCount,
-                                label: 'Planted Words',
+                                label: 'Planted',
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 10),
                             Expanded(
-                              child: _buildCountCard(
-                                assetPath:
-                                    'assets/images/garden/watering_can.png',
+                              child: _buildCollectionCard(
+                                tab: GardenTab.repeat,
+                                icon: Icons.refresh_rounded,
                                 count: _learning.repeatWordsCount,
-                                label: 'Words to Repeat',
+                                label: 'Repeat',
                               ),
                             ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 24),
-
-                        // Garden tabs
-                        Container(
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color: AppColors.sageCard,
-                            borderRadius: BorderRadius.circular(30),
-                            border: Border.all(color: AppColors.sageBorder),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: _buildGardenTab(
-                                  label: 'Planted',
-                                  tab: GardenTab.planted,
-                                ),
-                              ),
-                              Expanded(
-                                child: _buildGardenTab(
-                                  label: 'Repeat',
-                                  tab: GardenTab.repeat,
-                                ),
-                              ),
-                              Expanded(
-                                child: _buildGardenTab(
-                                  label: 'Saved',
-                                  tab: GardenTab.saved,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 20),
-
-                        Row(
-                          children: [
+                            const SizedBox(width: 10),
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _sectionTitle,
-                                    style: const TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.sageDark,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    _sectionDescription,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: AppColors.sageSecondary,
-                                    ),
-                                  ),
-                                ],
+                              child: _buildCollectionCard(
+                                tab: GardenTab.saved,
+                                icon: Icons.bookmark_outline_rounded,
+                                count: _saved.savedCount,
+                                label: 'Saved',
                               ),
                             ),
-                            if (_selectedTab == GardenTab.saved)
-                              const Icon(
-                                Icons.bookmark_border_rounded,
-                                size: 26,
-                                color: AppColors.sagePrimary,
-                              ),
                           ],
                         ),
 
-                        if (_selectedTab == GardenTab.saved) ...[
-                          const SizedBox(height: 18),
-                          _buildSavedSummary(),
-                          const SizedBox(height: 16),
-                          _buildSavedSearch(),
-                        ],
+                        const SizedBox(height: 16),
 
-                        const SizedBox(height: 20),
+                        BloomSearchBar(
+                          controller: _searchController,
+                          hintText: 'Search your garden...',
+                          query: _searchQuery,
+                          onChanged: (value) {
+                            setState(() {
+                              _searchQuery = value;
+                            });
+                          },
+                        ),
+
+                        const SizedBox(height: 12),
                       ],
                     ),
                   ),
                 ),
 
-                // Vocabulary list
                 FutureBuilder<List<VocabularyWord>>(
                   future: _wordsFuture,
                   builder: (context, snapshot) {
@@ -252,9 +254,7 @@ class _GardenScreenState extends State<GardenScreen> {
                       );
                     }
 
-                    final words = snapshot.data!
-                        .where(_matchesSelectedTab)
-                        .toList();
+                    final words = snapshot.data!.where(_matchesWord).toList();
 
                     words.sort(
                       (a, b) =>
@@ -266,10 +266,10 @@ class _GardenScreenState extends State<GardenScreen> {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 20,
-                            vertical: 8,
+                            vertical: 12,
                           ),
                           child: Text(
-                            _emptyMessage,
+                            _isSearching ? 'No matching words.' : _emptyMessage,
                             style: const TextStyle(
                               color: AppColors.sageSecondary,
                               fontSize: 13,
@@ -282,14 +282,38 @@ class _GardenScreenState extends State<GardenScreen> {
                     return SliverPadding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                       sliver: SliverList(
-                        key: ValueKey(_selectedTab),
+                        key: ValueKey(
+                          _isSearching ? 'search' : _selectedTab.name,
+                        ),
                         delegate: SliverChildBuilderDelegate(
                           (context, index) {
                             final word = words[index];
 
-                            return ExpandableWordCard(
+                            return Column(
                               key: ValueKey(word.id),
-                              word: word,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (_isSearching)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      8,
+                                      4,
+                                      8,
+                                      5,
+                                    ),
+                                    child: Text(
+                                      _collectionLabel(word),
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.sageSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                ExpandableWordCard(
+                                  key: ValueKey(word.id),
+                                  word: word,
+                                ),
+                              ],
                             );
                           },
                           childCount: words.length,
@@ -313,162 +337,6 @@ class _GardenScreenState extends State<GardenScreen> {
             ),
           );
         },
-      ),
-    );
-  }
-
-  Widget _buildGardenTab({required String label, required GardenTab tab}) {
-    final selected = _selectedTab == tab;
-
-    return Material(
-      color: selected ? AppColors.sagePrimary : Colors.transparent,
-      borderRadius: BorderRadius.circular(26),
-      child: InkWell(
-        onTap: () {
-          FocusScope.of(context).unfocus();
-
-          setState(() {
-            _selectedTab = tab;
-          });
-        },
-        borderRadius: BorderRadius.circular(26),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 13),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: selected ? Colors.white : AppColors.sageDark,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSavedSummary() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF8F1),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFB9D4C1)),
-      ),
-      child: Row(
-        children: [
-          Image.asset(
-            'assets/images/learning/bookmark_leaf.png',
-            width: 26,
-            height: 34,
-            fit: BoxFit.contain,
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Text(
-              'My Collection',
-              style: TextStyle(
-                color: Color(0xFF304F40),
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF9E1E9),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              '${_saved.savedCount} words saved',
-              style: const TextStyle(
-                color: Color(0xFF944A70),
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSavedSearch() {
-    return TextField(
-      controller: _searchController,
-      decoration: InputDecoration(
-        hintText: 'Search saved words...',
-        prefixIcon: const Icon(Icons.search, color: Color(0xFF526B5D)),
-        suffixIcon: _searchQuery.isEmpty
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () {
-                  _searchController.clear();
-
-                  setState(() {
-                    _searchQuery = '';
-                  });
-                },
-              ),
-        filled: true,
-        fillColor: const Color(0xFFE3E9E1),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide.none,
-        ),
-      ),
-      onChanged: (value) {
-        setState(() => _searchQuery = value);
-      },
-    );
-  }
-
-  Widget _buildCountCard({
-    required String assetPath,
-    required int count,
-    required String label,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.sageCard,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.sageBorder),
-      ),
-      child: Row(
-        children: [
-          Image.asset(assetPath, width: 64, height: 76, fit: BoxFit.contain),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '$count',
-                  style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.sageDark,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.sageSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

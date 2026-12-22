@@ -1,3 +1,4 @@
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class CollectionPreferences {
@@ -9,6 +10,8 @@ class CollectionPreferences {
   static const String _onboardingKey = 'wordbloom_onboarding_completed';
 
   static const Set<String> availableCollections = {everydayEnglish, bookworm};
+
+  static final ValueNotifier<int> changes = ValueNotifier<int>(0);
 
   static Future<Set<String>> loadSelectedCollections() async {
     final prefs = await SharedPreferences.getInstance();
@@ -31,9 +34,22 @@ class CollectionPreferences {
       throw ArgumentError('Select at least one collection.');
     }
 
+    final previous = await loadSelectedCollections();
+
     final prefs = await SharedPreferences.getInstance();
 
-    await prefs.setStringList(_collectionsKey, selected.toList());
+    final saved = await prefs.setStringList(_collectionsKey, selected.toList());
+
+    if (!saved) {
+      throw StateError('Could not save collections.');
+    }
+
+    final changed =
+        previous.length != selected.length || !previous.containsAll(selected);
+
+    if (changed) {
+      changes.value++;
+    }
   }
 
   static Future<bool> isOnboardingCompleted() async {

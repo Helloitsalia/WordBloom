@@ -28,19 +28,18 @@ class _LeafBalanceBadgeState extends State<LeafBalanceBadge> {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Image.asset(
-              'assets/images/decor/leaf_pair.png',
-              width: 30,
-              height: 30,
-              fit: BoxFit.contain,
+            const Icon(
+              Icons.eco_rounded,
+              color: AppColors.sagePrimary,
+              size: 24,
             ),
             const SizedBox(width: 6),
             Text(
               _controller.isLoaded ? '${_controller.balance}' : '...',
               style: const TextStyle(
                 color: AppColors.sageDark,
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],

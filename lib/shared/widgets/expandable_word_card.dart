@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/vocabulary_word.dart';
+import 'cefr_badge.dart';
 import '../../features/saved/saved_words_controller.dart';
 
 class ExpandableWordCard extends StatefulWidget {
@@ -21,16 +22,16 @@ class _ExpandableWordCardState extends State<ExpandableWordCard> {
     final theme = Theme.of(context);
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 8),
       clipBehavior: Clip.antiAlias,
       color: _isExpanded ? const Color(0xFFF3F8F2) : Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(
           color: _isExpanded
               ? const Color(0xFF64836A)
-              : const Color(0xFFC4D9CB),
-          width: _isExpanded ? 2 : 1,
+              : const Color(0xFFE4EBE4),
+          width: 1,
         ),
       ),
       child: Column(
@@ -43,24 +44,13 @@ class _ExpandableWordCardState extends State<ExpandableWordCard> {
               });
             },
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(word.word, style: theme.textTheme.titleLarge),
                   ),
-                  Image.asset(
-                    'assets/images/cefr/${word.cefrLevel.toLowerCase()}.png',
-                    width: 46,
-                    height: 46,
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Chip(
-                        label: Text(word.cefrLevel),
-                        visualDensity: VisualDensity.compact,
-                      );
-                    },
-                  ),
+                  CefrBadge(level: word.cefrLevel),
                   const SizedBox(width: 8),
                   ListenableBuilder(
                     listenable: SavedWordsController.instance,
@@ -75,7 +65,7 @@ class _ExpandableWordCardState extends State<ExpandableWordCard> {
                           isSaved
                               ? Icons.bookmark_rounded
                               : Icons.bookmark_border_rounded,
-                          size: 26,
+                          size: 22,
                           color: const Color(0xFF365A48),
                         ),
                         onPressed: () {

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'features/home/home_screen.dart';
 import 'features/discover/discover_screen.dart';
 import 'features/garden/garden_screen.dart';
+import 'features/settings/settings_screen.dart';
 
 import 'shared/widgets/bloom_navigation_bar.dart';
 
@@ -20,9 +21,14 @@ class _MainNavigationState extends State<MainNavigation> {
     HomeScreen(),
     DiscoverScreen(),
     GardenScreen(),
+    SettingsScreen(),
   ];
 
   void _onTabSelected(int index) {
+    if (_selectedIndex == index) return;
+
+    FocusManager.instance.primaryFocus?.unfocus();
+
     setState(() {
       _selectedIndex = index;
     });
