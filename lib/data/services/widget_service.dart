@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/vocabulary_word.dart';
 import '../models/widget_theme.dart';
 import 'streak_service.dart';
+import 'user_storage_service.dart';
+import '../../features/garden/learning_progress_repository.dart';
 import 'widget_theme_preferences.dart';
 
 class WidgetService {
@@ -49,11 +51,11 @@ class WidgetService {
   static Future<void> updateStreak() async {
     final today = DateTime.now();
 
-    final streak = await StreakService.currentStreak(date: today);
+    final snapshot = await StreakService.load(date: today);
 
-    final practicedToday = await StreakService.practicedToday(date: today);
-
-    final weeklyActivity = await StreakService.weeklyActivity(date: today);
+    final streak = snapshot.currentStreak;
+    final practicedToday = snapshot.practicedToday;
+    final weeklyActivity = snapshot.weeklyActivity;
 
     final activity = weeklyActivity.map((active) => active ? '1' : '0').join();
 
@@ -76,15 +78,15 @@ class WidgetService {
 
   static const String _gardenThemeKey = 'wordbloom_garden_widget_theme';
 
-  static const String _plantedWordsKey = 'wordbloom_planted_words';
-
   static Future<void> updateGarden() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
 
-    final plantedWords = prefs.getStringList(_plantedWordsKey) ?? [];
+    await UserStorageService.ensureReady();
 
-    final plantedCount = plantedWords.toSet().length;
+    final progress = await LearningProgressRepository.instance.loadProgress();
+
+    final plantedCount = progress.plantedWordIds.length;
 
     final theme = prefs.getString(_gardenThemeKey) ?? 'desert_bloom';
 

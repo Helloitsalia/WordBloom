@@ -3,11 +3,19 @@ import 'package:workmanager/workmanager.dart';
 
 import 'vocabulary_repository.dart';
 import 'widget_service.dart';
+import 'user_storage_service.dart';
 
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     WidgetsFlutterBinding.ensureInitialized();
+
+    try {
+      await UserStorageService.ensureReady();
+    } catch (error) {
+      debugPrint('Background storage initialization failed: $error');
+      return false;
+    }
 
     bool success = true;
 
