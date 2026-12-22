@@ -9,6 +9,8 @@ import '../../data/models/vocabulary_word.dart';
 import '../garden/leaf_points_controller.dart';
 import '../garden/learning_progress_controller.dart';
 import 'daily_practice_controller.dart';
+import 'practice_repository.dart';
+import '../../data/services/widget_service.dart';
 
 class WordPracticeCard extends StatefulWidget {
   final VocabularyWord word;
@@ -32,6 +34,10 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
       LearningProgressController.instance;
   final DailyPracticeController _practice = DailyPracticeController.instance;
   final Random _random = Random();
+
+  final PracticeRepository _repository = PracticeRepository.instance;
+
+  String? _submissionId;
 
   late VocabularyWord _currentWord;
   late List<String> _options;
@@ -151,6 +157,7 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
   }
 
   void _resetQuestion() {
+    _submissionId = null;
     _selectedAnswer = null;
     _hasChecked = false;
     _isSubmitting = false;
@@ -167,91 +174,82 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
       return;
     }
 
+    final wordId = _currentWord.id;
+    final correct = _selectedAnswer == _currentWord.definition;
+
+    final submissionId = _submissionId ??=
+        PracticeRepository.createSubmissionId();
+
     setState(() {
       _isSubmitting = true;
       _saveFailed = false;
     });
 
-    // Refresh the daily allowance before submitting.
-    await _practice.load();
+    try {
+      final result = await _repository.submitAnswer(
+        submissionId: submissionId,
+        wordId: wordId,
+        isCorrect: correct,
+      );
 
-    if (!_practice.canPractice) {
+      // Always refresh committed state, even when
+      // the practice screen has been closed.
+      await Future.wait([
+        _practice.refresh(),
+        _leaves.refresh(),
+        _learning.refresh(),
+      ]);
+
+      if (result.accepted) {
+        try {
+          await WidgetService.updateStreak();
+        } catch (error) {
+          debugPrint('Could not update streak widget: $error');
+        }
+
+        await WidgetService.updateGardenSafely();
+      }
+
       if (!mounted) return;
+
+      if (!result.accepted) {
+        setState(() {
+          _isSubmitting = false;
+          _submissionId = null;
+        });
+
+        return;
+      }
 
       setState(() {
         _isSubmitting = false;
+        _hasChecked = true;
+        _wasCorrect = result.isCorrect;
+        _earnedPoint = result.newlyScored;
+        _saveFailed = false;
+
+        if (result.isCorrect) {
+          _correctAnswers++;
+        } else {
+          _incorrectAnswers++;
+        }
+
+        _netLeaves += result.leafDelta;
       });
-      return;
-    }
+    } catch (error) {
+      debugPrint('Practice submission failed: $error');
 
-    // Save the question usage first.
-    final questionSaved = await _practice.recordCompletedQuestion();
-
-    if (!questionSaved) {
       if (!mounted) return;
 
       setState(() {
         _isSubmitting = false;
         _saveFailed = true;
       });
-      return;
     }
-
-    final correct = _selectedAnswer == _currentWord.definition;
-    final alreadyScored = _leaves.hasScoredToday(_currentWord.id);
-    final balanceBefore = _leaves.balance;
-
-    final recorded = await _leaves.recordAnswer(
-      wordId: _currentWord.id,
-      isCorrect: correct,
-    );
-
-    if (!mounted) return;
-
-    final leafSaveFailed = !recorded && !alreadyScored;
-    bool learningSaveFailed = false;
-
-    if (correct) {
-      final historySaved = await _learning.recordCorrectWord(_currentWord.id);
-
-      bool repeatSaved = true;
-
-      if (!_learning.isPlanted(_currentWord.id)) {
-        repeatSaved = await _learning.addToRepeat(_currentWord.id);
-      }
-
-      learningSaveFailed = !historySaved || !repeatSaved;
-    } else {
-      final saved = _learning.isPlanted(_currentWord.id)
-          ? await _learning.movePlantedWordToRepeat(_currentWord.id)
-          : await _learning.addToRepeat(_currentWord.id);
-
-      learningSaveFailed = !saved;
-    }
-
-    if (!mounted) return;
-
-    setState(() {
-      _isSubmitting = false;
-      _hasChecked = true;
-      _wasCorrect = correct;
-      _earnedPoint = recorded;
-      _saveFailed = leafSaveFailed || learningSaveFailed;
-
-      if (correct) {
-        _correctAnswers++;
-      } else {
-        _incorrectAnswers++;
-      }
-
-      if (recorded) {
-        _netLeaves += _leaves.balance - balanceBefore;
-      }
-    });
   }
 
   Future<void> _plantCurrentWord() async {
-    if (!_hasChecked || _isPlanting) return;
+    if (!_hasChecked || !_wasCorrect || _isPlanting) return;
 
     setState(() {
       _isPlanting = true;
@@ -310,7 +308,10 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
 
       child: !_practice.isLoaded
           ? const Center(child: CircularProgressIndicator())
-          : !_practice.canPractice && !_hasChecked && !_sessionComplete
+          : !_practice.canPractice &&
+                !_hasChecked &&
+                !_sessionComplete &&
+                _submissionId == null
           ? _buildDailyLimit()
           : _sessionComplete
           ? _buildSummary()
@@ -376,7 +377,7 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
             padding: const EdgeInsets.only(bottom: 10),
             child: InkWell(
               borderRadius: BorderRadius.circular(14),
-              onTap: _hasChecked || _isSubmitting
+              onTap: _hasChecked || _isSubmitting || _submissionId != null
                   ? null
                   : () {
                       setState(() {

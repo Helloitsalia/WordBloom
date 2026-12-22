@@ -124,14 +124,6 @@ class LearningProgressController extends ChangeNotifier {
     });
   }
 
-  Future<bool> recordCorrectWord(String wordId) {
-    return _mutate((executor) async {
-      await _repository.recordCorrectWord(executor, wordId);
-
-      return true;
-    });
-  }
-
   Future<bool> plantWord(String wordId) {
     return _mutate((executor) async {
       await _repository.plantWord(executor, wordId);
@@ -140,23 +132,9 @@ class LearningProgressController extends ChangeNotifier {
     });
   }
 
-  Future<bool> addToRepeat(String wordId) {
-    return _mutate((executor) {
-      return _repository.addToRepeat(executor, wordId);
-    });
-  }
-
   Future<bool> removeFromRepeat(String wordId) {
     return _mutate((executor) async {
       await _repository.removeFromRepeat(executor, wordId);
-
-      return true;
-    });
-  }
-
-  Future<bool> movePlantedWordToRepeat(String wordId) {
-    return _mutate((executor) async {
-      await _repository.movePlantedWordToRepeat(executor, wordId);
 
       return true;
     });

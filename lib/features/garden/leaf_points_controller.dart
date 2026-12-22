@@ -1,98 +1,75 @@
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../practice/practice_repository.dart';
+import 'leaf_points_repository.dart';
 
 class LeafPointsController extends ChangeNotifier {
   LeafPointsController._();
 
   static final LeafPointsController instance = LeafPointsController._();
 
-  static const String _balanceKey = 'wordbloom_leaf_balance';
-  static const String _scoredKey = 'wordbloom_scored_questions';
+  final LeafPointsRepository _repository = LeafPointsRepository.instance;
 
   int _balance = 0;
   bool _isLoaded = false;
+
   final Set<String> _scoredQuestions = {};
+
+  Future<void> _pendingOperation = Future<void>.value();
 
   int get balance => _balance;
   bool get isLoaded => _isLoaded;
 
-  Future<void> load() async {
-    if (_isLoaded) return;
+  Future<void> _serialize(Future<void> Function() operation) {
+    final result = _pendingOperation.then((_) => operation());
 
-    final prefs = await SharedPreferences.getInstance();
+    _pendingOperation = result.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {},
+    );
 
-    _balance = prefs.getInt(_balanceKey) ?? 0;
+    return result;
+  }
+
+  Future<void> load() {
+    return _serialize(() async {
+      if (_isLoaded) return;
+      await _readSnapshot();
+    });
+  }
+
+  Future<void> refresh() {
+    return _serialize(_readSnapshot);
+  }
+
+  Future<void> _readSnapshot() async {
+    final snapshot = await _repository.loadPoints();
+
+    final changed =
+        !_isLoaded ||
+        _balance != snapshot.balance ||
+        !setEquals(_scoredQuestions, snapshot.scoredQuestions);
+
+    _balance = snapshot.balance;
 
     _scoredQuestions
       ..clear()
-      ..addAll(prefs.getStringList(_scoredKey) ?? []);
+      ..addAll(snapshot.scoredQuestions);
 
     _isLoaded = true;
-    notifyListeners();
-  }
 
-  String _questionKey(String wordId) {
-    final today = DateTime.now();
-
-    final date =
-        '${today.year}-'
-        '${today.month.toString().padLeft(2, '0')}-'
-        '${today.day.toString().padLeft(2, '0')}';
-
-    return '$date:$wordId';
+    if (changed) {
+      notifyListeners();
+    }
   }
 
   bool hasScoredToday(String wordId) {
-    return _scoredQuestions.contains(_questionKey(wordId));
+    final date = PracticeRepository.dateKey();
+
+    return _scoredQuestions.contains('$date:$wordId');
   }
 
   bool hasUnscoredWordsToday(Iterable<String> wordIds) {
     return wordIds.any((id) => !hasScoredToday(id));
-  }
-
-  Future<bool> recordAnswer({
-    required String wordId,
-    required bool isCorrect,
-  }) async {
-    await load();
-
-    final key = _questionKey(wordId);
-
-    if (_scoredQuestions.contains(key)) {
-      return false;
-    }
-
-    final previousBalance = _balance;
-
-    _balance = isCorrect
-        ? _balance + 1
-        : (_balance - 1).clamp(0, 2147483647).toInt();
-
-    _scoredQuestions.add(key);
-    notifyListeners();
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-
-      final balanceSaved = await prefs.setInt(_balanceKey, _balance);
-
-      final questionsSaved = await prefs.setStringList(
-        _scoredKey,
-        _scoredQuestions.toList(),
-      );
-
-      if (!balanceSaved || !questionsSaved) {
-        throw StateError('Could not persist leaf points.');
-      }
-
-      return true;
-    } catch (error) {
-      _balance = previousBalance;
-      _scoredQuestions.remove(key);
-      notifyListeners();
-
-      debugPrint('Could not save leaf points: $error');
-      return false;
-    }
   }
 }
