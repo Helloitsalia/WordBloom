@@ -17,6 +17,8 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _selectedIndex = 0;
 
+  final _navigatorKeys = List.generate(4, (_) => GlobalKey<NavigatorState>());
+
   static const List<Widget> _screens = [
     HomeScreen(),
     DiscoverScreen(),
@@ -34,10 +36,38 @@ class _MainNavigationState extends State<MainNavigation> {
     });
   }
 
+  Widget _buildTab(int index) {
+    final active = _selectedIndex == index;
+
+    return TickerMode(
+      enabled: active,
+      child: NavigatorPopHandler<Object?>(
+        enabled: active,
+        onPopWithResult: (result) {
+          if (!active) return;
+
+          _navigatorKeys[index].currentState?.pop(result);
+        },
+        child: Navigator(
+          key: _navigatorKeys[index],
+          onGenerateRoute: (settings) {
+            return MaterialPageRoute<void>(
+              settings: settings,
+              builder: (_) => _screens[index],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _selectedIndex, children: _screens),
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: List.generate(_screens.length, _buildTab),
+      ),
       bottomNavigationBar: BloomNavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: _onTabSelected,

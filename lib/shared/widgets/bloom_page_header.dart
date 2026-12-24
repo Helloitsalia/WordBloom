@@ -1,45 +1,42 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
+import 'bloom_mascot.dart';
 
 class BloomPageHeader extends StatelessWidget {
   final String title;
   final String subtitle;
+  final bool showSubtitle;
 
   const BloomPageHeader({
     super.key,
     required this.title,
     required this.subtitle,
+    this.showSubtitle = true,
   });
-
-  Widget _buildIcon() {
-    if (title == 'Garden') {
-      return const Text('\u{1F33B}', style: TextStyle(fontSize: 27));
-    }
-
-    return Icon(
-      title == 'Discover'
-          ? Icons.auto_stories_outlined
-          : title == 'Settings'
-          ? Icons.settings_outlined
-          : Icons.eco_outlined,
-      color: AppColors.sagePrimary,
-      size: 28,
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final isGarden = title == 'Garden';
+    final isDiscover = title == 'Discover';
+    final hasMascot = isGarden || isDiscover;
+
+    return Row(
       children: [
-        Row(
-          children: [
-            _buildIcon(),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
+        if (!hasMascot) ...[
+          const Icon(
+            Icons.settings_outlined,
+            color: AppColors.sagePrimary,
+            size: 28,
+          ),
+          const SizedBox(width: 8),
+        ],
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
                 title,
                 style: const TextStyle(
                   fontSize: 25,
@@ -48,14 +45,28 @@ class BloomPageHeader extends StatelessWidget {
                   color: AppColors.sageDark,
                 ),
               ),
-            ),
-          ],
+              if (showSubtitle) ...[
+                const SizedBox(height: 6),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.sageSecondary,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
-        const SizedBox(height: 6),
-        Text(
-          subtitle,
-          style: const TextStyle(fontSize: 13, color: AppColors.sageSecondary),
-        ),
+        if (hasMascot) ...[
+          const SizedBox(width: 12),
+          BloomMascot(
+            character: isGarden
+                ? MascotCharacter.cactus
+                : MascotCharacter.planet,
+            size: 120,
+          ),
+        ],
       ],
     );
   }

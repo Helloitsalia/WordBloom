@@ -6,6 +6,8 @@ import '../../data/services/vocabulary_repository.dart';
 import '../../shared/widgets/expandable_word_card.dart';
 import '../../shared/widgets/bloom_page_header.dart';
 import '../../shared/widgets/bloom_search_bar.dart';
+import '../../shared/widgets/bloom_empty_state.dart';
+import '../../shared/widgets/bloom_mascot.dart';
 import '../saved/saved_words_controller.dart';
 import 'learning_progress_controller.dart';
 
@@ -49,14 +51,37 @@ class _GardenScreenState extends State<GardenScreen> {
     super.dispose();
   }
 
-  String get _emptyMessage {
+  Widget _buildEmptyState() {
+    if (_isSearching) {
+      return const BloomEmptyState(
+        character: MascotCharacter.planet,
+        title: 'No matching words',
+        description: 'Try another search. Your little garden is still here.',
+      );
+    }
+
     switch (_selectedTab) {
       case GardenTab.planted:
-        return 'Your garden is waiting for its first word.';
+        return const BloomEmptyState(
+          character: MascotCharacter.cactus,
+          title: 'Every garden starts with a seed',
+          description: 'Practice new words and watch your little garden grow.',
+        );
+
       case GardenTab.repeat:
-        return 'No words to review yet.';
+        return const BloomEmptyState(
+          character: MascotCharacter.leaf,
+          title: 'Nothing to review yet',
+          description: 'Words that need a little extra love will appear here.',
+        );
+
       case GardenTab.saved:
-        return 'No saved words yet.';
+        return const BloomEmptyState(
+          character: MascotCharacter.owl,
+          title: 'Your collection awaits',
+          description:
+              'Bookmark words you love and they will find a little home here.',
+        );
     }
   }
 
@@ -167,6 +192,16 @@ class _GardenScreenState extends State<GardenScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 136,
+        centerTitle: false,
+        titleSpacing: 20,
+        title: const BloomPageHeader(
+          title: 'Garden',
+          subtitle: 'Every word is a seed.',
+          showSubtitle: true,
+        ),
+      ),
       body: ListenableBuilder(
         listenable: Listenable.merge([_learning, _saved]),
         builder: (context, child) {
@@ -175,17 +210,11 @@ class _GardenScreenState extends State<GardenScreen> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
                   sliver: SliverToBoxAdapter(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const BloomPageHeader(
-                          title: 'Garden',
-                          subtitle: 'Every word is a seed.',
-                        ),
-                        const SizedBox(height: 18),
-
                         Row(
                           children: [
                             Expanded(
@@ -262,21 +291,7 @@ class _GardenScreenState extends State<GardenScreen> {
                     );
 
                     if (words.isEmpty) {
-                      return SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 12,
-                          ),
-                          child: Text(
-                            _isSearching ? 'No matching words.' : _emptyMessage,
-                            style: const TextStyle(
-                              color: AppColors.sageSecondary,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      );
+                      return SliverToBoxAdapter(child: _buildEmptyState());
                     }
 
                     return SliverPadding(

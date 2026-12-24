@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/home_card_theme.dart';
+import '../../../data/services/widget_service.dart';
 import '../../garden/learning_progress_controller.dart';
 
 class GardenProgressCard extends StatefulWidget {
@@ -25,8 +26,15 @@ class _GardenProgressCardState extends State<GardenProgressCard> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: _learning,
+      listenable: Listenable.merge([
+        _learning,
+        WidgetService.currentGardenTheme,
+      ]),
       builder: (context, child) {
+        final theme = HomeCardTheme.garden(
+          WidgetService.currentGardenTheme.value,
+        );
+
         final learnedWords = _learning.learnedWordsCount;
 
         final goalWords = milestones.firstWhere(
@@ -44,67 +52,49 @@ class _GardenProgressCardState extends State<GardenProgressCard> {
                   .clamp(0.0, 1.0);
 
         final String rankName;
-        final String plantAsset;
 
         if (learnedWords >= 1000) {
           rankName = 'WordBloom Master';
-          plantAsset = 'stage_08_sunflower.png';
         } else if (learnedWords >= 750) {
           rankName = 'Enchanted Garden';
-          plantAsset = 'stage_07_bloom.png';
         } else if (learnedWords >= 500) {
           rankName = 'Botanical Haven';
-          plantAsset = 'stage_06_flower.png';
         } else if (learnedWords >= 250) {
           rankName = 'Flourishing Garden';
-          plantAsset = 'stage_05_bud.png';
         } else if (learnedWords >= 100) {
           rankName = 'Blooming Garden';
-          plantAsset = 'stage_04_full_leaves.png';
         } else if (learnedWords >= 50) {
           rankName = 'Growing Garden';
-          plantAsset = 'stage_03_leaves.png';
         } else if (learnedWords >= 20) {
           rankName = 'Seedling';
-          plantAsset = 'stage_02_seedling.png';
         } else {
           rankName = 'New Gardener';
-          plantAsset = 'stage_01_soil.png';
         }
 
         return Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: AppColors.sageCard,
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: AppColors.sageBorder),
-          ),
+          padding: const EdgeInsets.all(HomeCardTheme.padding),
+          decoration: theme.decoration,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'YOUR LEARNING JOURNEY',
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 11,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.sagePrimary,
+                  color: theme.foreground,
                   letterSpacing: 1,
                 ),
               ),
 
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
 
               Row(
                 children: [
-                  Image.asset(
-                    'assets/images/growth/$plantAsset',
-                    width: 94,
-                    height: 94,
-                    fit: BoxFit.contain,
-                  ),
+                  theme.mascot(90),
 
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
 
                   Expanded(
                     child: Column(
@@ -113,31 +103,31 @@ class _GardenProgressCardState extends State<GardenProgressCard> {
                         Text(
                           '$learnedWords '
                           '${learnedWords == 1 ? 'word' : 'words'} learned!',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.sageDark,
+                            color: theme.foreground,
                           ),
                         ),
 
-                        const SizedBox(height: 5),
+                        const SizedBox(height: 4),
 
                         Text(
                           rankName,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.sagePrimary,
+                            color: theme.foreground,
                           ),
                         ),
 
-                        const SizedBox(height: 5),
+                        const SizedBox(height: 4),
 
-                        const Text(
+                        Text(
                           'Every word helps your garden grow.',
                           style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.sageSecondary,
+                            color: theme.foreground,
                           ),
                         ),
                       ],
@@ -146,49 +136,52 @@ class _GardenProgressCardState extends State<GardenProgressCard> {
                 ],
               ),
 
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
 
-              const Divider(color: AppColors.sageBorder, height: 1),
+              Divider(color: theme.border, height: 1),
 
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
 
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'NEXT GARDEN MILESTONE',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.8,
-                      color: AppColors.sagePrimary,
+                  Expanded(
+                    child: Text(
+                      'NEXT GARDEN MILESTONE',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.6,
+                        color: theme.foreground,
+                      ),
                     ),
                   ),
 
+                  const SizedBox(width: 8),
+
                   Text(
                     '$learnedWords / $goalWords',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.sageDark,
+                      color: theme.foreground,
                     ),
                   ),
                 ],
               ),
 
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
 
               ClipRRect(
                 borderRadius: BorderRadius.circular(20),
                 child: LinearProgressIndicator(
                   value: progress,
-                  minHeight: 9,
-                  backgroundColor: AppColors.sageBorder,
-                  color: AppColors.sagePrimary,
+                  minHeight: 8,
+                  backgroundColor: theme.accent.withValues(alpha: 0.25),
+                  color: theme.accent,
                 ),
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
 
               Center(
                 child: Text(
@@ -196,10 +189,7 @@ class _GardenProgressCardState extends State<GardenProgressCard> {
                       ? 'Your garden is in full bloom!'
                       : '${goalWords - learnedWords} more words until your next rank',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.sageSecondary,
-                  ),
+                  style: TextStyle(fontSize: 12, color: theme.foreground),
                 ),
               ),
             ],

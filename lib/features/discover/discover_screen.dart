@@ -100,12 +100,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 80,
+        toolbarHeight: 136,
         centerTitle: false,
         titleSpacing: 20,
         title: const BloomPageHeader(
           title: 'Discover',
           subtitle: 'Find your next word.',
+          showSubtitle: true,
         ),
       ),
       body: FutureBuilder<List<VocabularyWord>>(

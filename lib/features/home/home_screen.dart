@@ -7,7 +7,9 @@ import '../../data/services/vocabulary_repository.dart';
 import '../../data/services/calendar_day_service.dart';
 import '../../data/services/daily_word_service.dart';
 import '../../data/services/widget_service.dart';
+import '../../data/services/widget_theme_preferences.dart';
 import '../../shared/widgets/leaf_balance_badge.dart';
+import '../../shared/widgets/bloom_mascot.dart';
 import '../practice/word_practice_card.dart';
 import 'widgets/daily_word_card.dart';
 import 'widgets/garden_progress_card.dart';
@@ -29,6 +31,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
 
+    _loadAppearance();
+
     CalendarDayService.changes.addListener(_refreshDisplayDate);
 
     CollectionPreferences.changes.addListener(_onCollectionsChanged);
@@ -43,6 +47,17 @@ class _HomeScreenState extends State<HomeScreen> {
     CalendarDayService.changes.removeListener(_refreshDisplayDate);
 
     super.dispose();
+  }
+
+  Future<void> _loadAppearance() async {
+    try {
+      await Future.wait([
+        WidgetThemePreferences.loadTheme(),
+        WidgetService.loadGardenTheme(),
+      ]);
+    } catch (error) {
+      debugPrint('Could not load Home appearance: $error');
+    }
   }
 
   void _refreshDisplayDate() {
@@ -103,7 +118,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildWelcomeHeader(bool compact) {
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 4, vertical: compact ? 10 : 16),
+      padding: EdgeInsets.symmetric(horizontal: 4, vertical: compact ? 6 : 10),
       child: const Row(
         children: [
           Expanded(
@@ -192,7 +207,7 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.eco_outlined, color: AppColors.sagePrimary, size: 28),
+            BloomMascot(character: MascotCharacter.cactus, size: 34),
             SizedBox(width: 8),
             Text.rich(
               TextSpan(

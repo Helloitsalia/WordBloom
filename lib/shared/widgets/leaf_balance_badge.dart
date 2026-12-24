@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../features/garden/leaf_points_controller.dart';
+import 'bloom_mascot.dart';
 
 class LeafBalanceBadge extends StatefulWidget {
   const LeafBalanceBadge({super.key});
@@ -24,25 +25,33 @@ class _LeafBalanceBadgeState extends State<LeafBalanceBadge> {
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, child) {
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(
-              Icons.eco_rounded,
-              color: AppColors.sagePrimary,
-              size: 24,
+        final balance = _controller.isLoaded ? '${_controller.balance}' : '...';
+
+        return Semantics(
+          label: 'LeafPoints: $balance',
+          excludeSemantics: true,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAF5D7),
+              borderRadius: BorderRadius.circular(30),
             ),
-            const SizedBox(width: 6),
-            Text(
-              _controller.isLoaded ? '${_controller.balance}' : '...',
-              style: const TextStyle(
-                color: AppColors.sageDark,
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const BloomMascot(character: MascotCharacter.leaf, size: 34),
+                const SizedBox(width: 5),
+                Text(
+                  balance,
+                  style: const TextStyle(
+                    color: AppColors.sageDark,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         );
       },
     );

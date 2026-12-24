@@ -86,7 +86,7 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
 
   Widget _decoration(String id, double size) {
     return Image.asset(
-      'assets/images/decor/widget_decor_$id.png',
+      'assets/images/decor/mascot_$id.png',
       width: size,
       height: size,
       fit: BoxFit.contain,
@@ -127,75 +127,98 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
     );
   }
 
-  Widget _previewContainer({
-    required Color background,
-    required Widget child,
-    bool compact = false,
-  }) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(compact ? 12 : 16),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(compact ? 16 : 24),
-      ),
-      child: child,
-    );
-  }
-
   Widget _wordPreview(WidgetTheme theme, {bool compact = false}) {
     final foreground = Color(theme.foreground);
     final accent = Color(theme.accent);
+    final decorated = _decoratedThemes.contains(theme.id);
 
-    return _previewContainer(
-      background: Color(theme.background),
-      compact: compact,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'WordBloom',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: accent,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              if (_decoratedThemes.contains(theme.id))
-                _decoration(theme.id, compact ? 24 : 36),
-            ],
+    final header = Row(
+      children: [
+        Text(
+          'WordBloom',
+          style: TextStyle(
+            color: accent,
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
           ),
-          const SizedBox(height: 5),
-          Text(
-            compact ? 'bloom' : 'serendipity',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(width: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: Text(
+            'B1',
             style: TextStyle(
               color: foreground,
-              fontSize: compact ? 20 : 26,
+              fontSize: 10,
               fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 3),
-          Text(
-            compact ? 'B1 · verb' : 'C1 · noun',
-            style: TextStyle(color: foreground, fontSize: 11),
+        ),
+      ],
+    );
+
+    final content = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        header,
+        const SizedBox(height: 3),
+        Text(
+          'bloom',
+          maxLines: 1,
+          style: TextStyle(
+            color: foreground,
+            fontSize: compact ? 22 : 24,
+            fontWeight: FontWeight.bold,
           ),
-          if (!compact) ...[
-            const SizedBox(height: 6),
-            Text(
-              'A happy discovery made by chance.',
-              style: TextStyle(color: foreground, fontSize: 13),
-            ),
-          ],
-        ],
+        ),
+        const SizedBox(height: 3),
+        Text(
+          'To produce flowers.',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: foreground, fontSize: 11),
+        ),
+      ],
+    );
+
+    return Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Container(
+          width: compact ? 165 : 261,
+          height: 105,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: Color(theme.background),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: compact
+              ? Stack(
+                  children: [
+                    Positioned.fill(child: content),
+                    if (decorated)
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        child: _decoration(theme.id, 40),
+                      ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: content),
+                    if (decorated) ...[
+                      const SizedBox(width: 4),
+                      _decoration(theme.id, 72),
+                    ],
+                  ],
+                ),
+        ),
       ),
     );
   }
@@ -204,51 +227,34 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
     const foreground = Color(0xFFC53649);
 
     return Center(
-      child: SizedBox(
-        width: 160,
-        height: 160,
-        child: _previewContainer(
-          background: const Color(0xFFFCE7EE),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'WordBloom',
-                style: TextStyle(
-                  color: Color(0xFFBC5363),
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
+      child: Container(
+        width: 110,
+        height: 168,
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFE9E1),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          children: [
+            const Text(
+              '4',
+              style: TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.bold,
+                color: foreground,
               ),
-              Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text(
-                      '4',
-                      style: TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.bold,
-                        color: foreground,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    _decoration('cherry_flame', 48),
-                  ],
-                ),
+            ),
+            Expanded(child: Center(child: _decoration('cherry_flame', 94))),
+            const Text(
+              'Day streak',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: foreground,
               ),
-              const Center(
-                child: Text(
-                  'Day streak',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: foreground,
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -257,85 +263,62 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
   Widget _gardenPreview(String theme, {bool compact = false}) {
     final blossom = theme == 'blossom_cactus';
 
-    final background = blossom
-        ? const Color(0xFFFCE7EE)
-        : const Color(0xFFF3E6D3);
-
     final foreground = blossom
         ? const Color(0xFF85465F)
         : const Color(0xFF365A48);
 
     final accent = blossom ? const Color(0xFFCB83A3) : const Color(0xFF77936D);
 
-    final preview = _previewContainer(
-      background: background,
-      compact: compact,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'WordBloom',
-            style: TextStyle(
-              color: accent,
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-            ),
+    return Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Container(
+          width: 110,
+          height: 168,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: blossom ? const Color(0xFFFFE5F1) : const Color(0xFFEAF5D7),
+            borderRadius: BorderRadius.circular(18),
           ),
-          Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  '34',
-                  style: TextStyle(
-                    fontSize: compact ? 24 : 30,
-                    fontWeight: FontWeight.bold,
-                    color: foreground,
-                  ),
+          child: Column(
+            children: [
+              Text(
+                '34',
+                style: TextStyle(
+                  fontSize: 32,
+                  fontWeight: FontWeight.bold,
+                  color: foreground,
                 ),
-                const SizedBox(width: 4),
-                _decoration(theme, compact ? 30 : 44),
-              ],
-            ),
-          ),
-          Center(
-            child: Text(
-              'Planted',
-              style: TextStyle(
-                fontSize: compact ? 10 : 12,
-                fontWeight: FontWeight.bold,
-                color: foreground,
               ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(
-              value: 14 / 30,
-              minHeight: 6,
-              backgroundColor: blossom
-                  ? const Color(0xFFF1C9D9)
-                  : const Color(0xFFDED1B9),
-              valueColor: AlwaysStoppedAnimation<Color>(accent),
-            ),
-          ),
-          if (!compact) ...[
-            const SizedBox(height: 4),
-            Center(
-              child: Text(
-                '16 more to 50',
-                style: TextStyle(fontSize: 10, color: foreground),
+              Expanded(child: Center(child: _decoration(theme, 80))),
+              Text(
+                'Planted',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: foreground,
+                ),
               ),
-            ),
-          ],
-        ],
+              const SizedBox(height: 4),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: 14 / 30,
+                  minHeight: 5,
+                  backgroundColor: accent.withValues(alpha: 0.25),
+                  valueColor: AlwaysStoppedAnimation<Color>(accent),
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '16 to 50',
+                style: TextStyle(fontSize: 11, color: foreground),
+              ),
+            ],
+          ),
+        ),
       ),
     );
-
-    if (compact) return preview;
-
-    return Center(child: SizedBox(width: 160, height: 160, child: preview));
   }
 
   Widget _themeTile({

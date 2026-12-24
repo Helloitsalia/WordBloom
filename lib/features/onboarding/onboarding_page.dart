@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/services/collection_preferences.dart';
+import '../../shared/widgets/bloom_mascot.dart';
 
 class OnboardingPage extends StatefulWidget {
   final VoidCallback onCompleted;
@@ -100,11 +101,19 @@ class _OnboardingPageState extends State<OnboardingPage> {
       child: InkWell(
         onTap: _saving ? null : () => _toggleCollection(id),
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.all(widget.isEditing ? 14 : 20),
           child: Row(
             children: [
-              Icon(icon, size: 34, color: foreground),
-              const SizedBox(width: 16),
+              if (widget.isEditing)
+                BloomMascot(
+                  character: id == CollectionPreferences.everydayEnglish
+                      ? MascotCharacter.cactus
+                      : MascotCharacter.owl,
+                  size: 60,
+                )
+              else
+                Icon(icon, size: 34, color: foreground),
+              SizedBox(width: widget.isEditing ? 10 : 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -112,7 +121,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     Text(
                       title,
                       style: TextStyle(
-                        fontSize: 18,
+                        fontSize: widget.isEditing ? 16 : 18,
                         fontWeight: FontWeight.w600,
                         color: foreground,
                       ),
@@ -121,7 +130,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     Text(
                       description,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: widget.isEditing ? 13 : 14,
                         height: 1.4,
                         color: foreground,
                       ),
@@ -141,8 +150,136 @@ class _OnboardingPageState extends State<OnboardingPage> {
     );
   }
 
+  Widget _buildEditingPage() {
+    return PopScope(
+      canPop: !_saving,
+      child: Scaffold(
+        backgroundColor: _cream,
+        appBar: AppBar(
+          backgroundColor: _cream,
+          foregroundColor: _green,
+          elevation: 0,
+          title: const Text(
+            'Learning collections',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+          ),
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  children: [
+                    const Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Grow your own way',
+                                style: TextStyle(
+                                  fontSize: 23,
+                                  fontWeight: FontWeight.w700,
+                                  color: _green,
+                                ),
+                              ),
+                              SizedBox(height: 5),
+                              Text(
+                                'Choose one or both collections.',
+                                style: TextStyle(fontSize: 13, color: _green),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(width: 8),
+                        BloomMascot(character: MascotCharacter.leaf, size: 64),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    _collectionCard(
+                      id: CollectionPreferences.everydayEnglish,
+                      title: 'Everyday English',
+                      description: 'Build confidence in daily conversations, work and education.',
+                      icon: Icons.eco_outlined,
+                      background: const Color(0xFFEAF5D7),
+                      foreground: _green,
+                    ),
+                    const SizedBox(height: 12),
+                    _collectionCard(
+                      id: CollectionPreferences.bookworm,
+                      title: 'Bookworm',
+                      description: 'Discover beautiful, expressive and literary vocabulary.',
+                      icon: Icons.auto_stories_outlined,
+                      background: const Color(0xFFEEE3CE),
+                      foreground: const Color(0xFF795F43),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'More collections are growing...',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontStyle: FontStyle.italic,
+                        color: Color(0xFF788477),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FilledButton(
+                      onPressed: _selected.isEmpty || _saving
+                          ? null
+                          : _continue,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _green,
+                        minimumSize: const Size.fromHeight(48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: _saving
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'Save changes',
+                              style: TextStyle(fontSize: 15),
+                            ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Your saved words and Garden progress will stay safe.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11, color: _green),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.isEditing) {
+      return _buildEditingPage();
+    }
+
     return PopScope(
       canPop: !_saving,
       child: Scaffold(

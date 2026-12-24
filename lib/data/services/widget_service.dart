@@ -81,6 +81,10 @@ class WidgetService {
 
   static const String _gardenThemeKey = 'wordbloom_garden_widget_theme';
 
+  static final ValueNotifier<String> currentGardenTheme = ValueNotifier(
+    'desert_bloom',
+  );
+
   static Future<void> updateGarden() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
@@ -112,7 +116,13 @@ class WidgetService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
 
-    return prefs.getString(_gardenThemeKey) ?? 'desert_bloom';
+    final storedTheme = prefs.getString(_gardenThemeKey);
+    final theme = storedTheme == 'blossom_cactus'
+        ? 'blossom_cactus'
+        : 'desert_bloom';
+
+    currentGardenTheme.value = theme;
+    return theme;
   }
 
   static Future<void> updateGardenTheme(String themeId) async {
@@ -129,6 +139,8 @@ class WidgetService {
     if (!saved) {
       throw StateError('Could not save Garden widget theme.');
     }
+
+    currentGardenTheme.value = themeId;
 
     await updateGardenSafely();
   }
