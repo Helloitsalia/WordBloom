@@ -10,7 +10,10 @@ import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetProvider
 
-class WordBloomWidgetProvider : HomeWidgetProvider() {
+open class WordBloomWidgetProvider : HomeWidgetProvider() {
+
+    protected open val widgetLayout: Int
+        get() = R.layout.wordbloom_widget
 
     override fun onUpdate(
         context: Context,
@@ -22,7 +25,7 @@ class WordBloomWidgetProvider : HomeWidgetProvider() {
 
             val views = RemoteViews(
                 context.packageName,
-                R.layout.wordbloom_widget
+                widgetLayout
             )
 
             val word = widgetData.getString(

@@ -29,7 +29,7 @@
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <receiver
     android:name=".WordBloomWidgetProvider"
-    android:label="WordBloom Daily Word"
+    android:label="WordBloom Daily Word Wide"
     android:exported="false">
 
     <intent-filter>
@@ -39,6 +39,21 @@
     <meta-data
         android:name="android.appwidget.provider"
         android:resource="@xml/wordbloom_widget_info" />
+
+</receiver>
+
+<receiver
+    android:name=".WordBloomCompactWidgetProvider"
+    android:label="WordBloom Daily Word Compact"
+    android:exported="false">
+
+    <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+    </intent-filter>
+
+    <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/wordbloom_compact_widget_info" />
 
 </receiver>
 

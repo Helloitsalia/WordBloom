@@ -16,7 +16,7 @@ class WidgetService {
 
     await HomeWidget.saveWidgetData<String>(
       'daily_word_details',
-      '${word.cefrLevel} \u00B7 ${word.partOfSpeech}',
+      word.cefrLevel,
     );
 
     await HomeWidget.saveWidgetData<String>(
@@ -45,7 +45,10 @@ class WidgetService {
       theme.accent.toSigned(32),
     );
 
-    await HomeWidget.updateWidget(androidName: 'WordBloomWidgetProvider');
+    await Future.wait([
+      HomeWidget.updateWidget(androidName: 'WordBloomWidgetProvider'),
+      HomeWidget.updateWidget(androidName: 'WordBloomCompactWidgetProvider'),
+    ]);
   }
 
   static Future<void> updateStreak() async {

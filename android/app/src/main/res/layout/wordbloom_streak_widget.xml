@@ -1,47 +1,48 @@
-﻿<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/streak_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_streak_background"
     android:orientation="vertical"
     android:gravity="center"
-    android:padding="10dp">
+    android:padding="4dp">
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center"
         android:text="WordBloom"
         android:textColor="#BC5363"
-        android:textSize="10sp"
+        android:textSize="8sp"
         android:textStyle="bold"
-        android:includeFontPadding="false" />
+        android:includeFontPadding="false"
+        android:maxLines="1" />
 
-    <LinearLayout
+    <ImageView
+        android:layout_width="26dp"
+        android:layout_height="26dp"
+        android:layout_marginTop="3dp"
+        android:src="@drawable/widget_decor_cherry_flame"
+        android:scaleType="fitCenter"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:id="@+id/streak_count"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:orientation="horizontal"
-        android:gravity="center">
-
-        <TextView
-            android:id="@+id/streak_count"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="0"
-            android:textSize="36sp"
-            android:textColor="#C53649"
-            android:textStyle="bold"
-            android:includeFontPadding="false" />
-
-        <ImageView
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="6dp"
-            android:src="@drawable/widget_decor_cherry_flame"
-            android:scaleType="fitCenter"
-            android:importantForAccessibility="no" />
-
-    </LinearLayout>
+        android:layout_height="30dp"
+        android:gravity="center"
+        android:text="0"
+        android:textSize="28sp"
+        android:textColor="#C53649"
+        android:textStyle="bold"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="12sp"
+        android:autoSizeMaxTextSize="28sp"
+        android:autoSizeStepGranularity="1sp" />
 
     <TextView
         android:id="@+id/streak_title"
@@ -49,9 +50,10 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="Day streak"
-        android:textSize="12sp"
+        android:textSize="9sp"
         android:textColor="#C53649"
         android:textStyle="bold"
-        android:includeFontPadding="false" />
+        android:includeFontPadding="false"
+        android:maxLines="1" />
 
 </LinearLayout>

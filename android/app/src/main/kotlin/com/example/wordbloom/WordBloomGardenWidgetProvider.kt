@@ -1,4 +1,4 @@
-﻿package com.example.wordbloom
+package com.example.wordbloom
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -49,9 +49,9 @@ class WordBloomGardenWidgetProvider : HomeWidgetProvider() {
         }
 
         val milestoneMessage = if (plantedCount >= 1000) {
-            "Your garden is in full bloom!"
+            "Full bloom!"
         } else {
-            "${goal - plantedCount} more to $goal"
+            "${goal - plantedCount} to $goal"
         }
 
         val layoutResource = if (

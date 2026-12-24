@@ -1,49 +1,50 @@
-﻿<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/garden_widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_desert_bloom"
     android:orientation="vertical"
     android:gravity="center"
-    android:padding="10dp">
+    android:padding="4dp">
 
     <TextView
         android:id="@+id/garden_widget_brand"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center"
         android:text="WordBloom"
         android:textColor="#77936D"
-        android:textSize="10sp"
+        android:textSize="8sp"
         android:textStyle="bold"
-        android:includeFontPadding="false" />
+        android:includeFontPadding="false"
+        android:maxLines="1" />
 
-    <LinearLayout
+    <ImageView
+        android:id="@+id/garden_widget_decoration"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginTop="2dp"
+        android:src="@drawable/widget_decor_desert_bloom"
+        android:scaleType="fitCenter"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:id="@+id/garden_widget_count"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:orientation="horizontal"
-        android:gravity="center">
-
-        <TextView
-            android:id="@+id/garden_widget_count"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="0"
-            android:textSize="30sp"
-            android:textColor="#365A48"
-            android:textStyle="bold"
-            android:includeFontPadding="false" />
-
-        <ImageView
-            android:id="@+id/garden_widget_decoration"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginStart="4dp"
-            android:src="@drawable/widget_decor_desert_bloom"
-            android:scaleType="fitCenter"
-            android:importantForAccessibility="no" />
-
-    </LinearLayout>
+        android:layout_height="26dp"
+        android:gravity="center"
+        android:text="0"
+        android:textSize="24sp"
+        android:textColor="#365A48"
+        android:textStyle="bold"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="12sp"
+        android:autoSizeMaxTextSize="24sp"
+        android:autoSizeStepGranularity="1sp" />
 
     <TextView
         android:id="@+id/garden_widget_title"
@@ -51,17 +52,18 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="Planted"
+        android:textSize="9sp"
         android:textColor="#365A48"
-        android:textSize="12sp"
         android:textStyle="bold"
-        android:includeFontPadding="false" />
+        android:includeFontPadding="false"
+        android:maxLines="1" />
 
     <ProgressBar
         android:id="@+id/garden_widget_progress"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="6dp"
-        android:layout_marginTop="6dp"
+        android:layout_height="4dp"
+        android:layout_marginTop="3dp"
         android:max="100"
         android:progress="0"
         android:progressDrawable="@drawable/widget_garden_progress_desert" />
@@ -70,11 +72,13 @@
         android:id="@+id/garden_widget_milestone"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="3dp"
         android:gravity="center"
-        android:text="20 more to 20"
+        android:text="20 to 20"
+        android:textSize="8sp"
         android:textColor="#365A48"
-        android:textSize="10sp"
-        android:includeFontPadding="false" />
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:ellipsize="end" />
 
 </LinearLayout>
