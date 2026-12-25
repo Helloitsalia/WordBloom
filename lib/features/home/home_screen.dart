@@ -204,6 +204,14 @@ class _HomeScreenState extends State<HomeScreen> {
         toolbarHeight: 64,
         centerTitle: false,
         titleSpacing: 20,
+        actions: _isPracticing
+            ? const [
+                Padding(
+                  padding: EdgeInsets.only(right: 16),
+                  child: Center(child: LeafBalanceBadge()),
+                ),
+              ]
+            : null,
         title: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -253,11 +261,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildWelcomeHeader(compact),
-                    SizedBox(height: spacing),
+                    if (!_isPracticing) ...[
+                      _buildWelcomeHeader(compact),
+                      SizedBox(height: spacing),
+                    ] else
+                      const SizedBox(height: 8),
                     _buildWordSection(),
-                    SizedBox(height: spacing),
-                    const GardenProgressCard(),
+                    if (!_isPracticing) ...[
+                      SizedBox(height: spacing),
+                      const GardenProgressCard(),
+                    ],
                   ],
                 ),
               ),

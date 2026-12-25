@@ -17,7 +17,7 @@ class UserDatabaseService {
   static final UserDatabaseService instance = UserDatabaseService._();
 
   static const String _databaseName = 'wordbloom_user.db';
-  static const int _databaseVersion = 2;
+  static const int _databaseVersion = 3;
 
   Future<Database>? _databaseFuture;
 
@@ -115,6 +115,7 @@ class UserDatabaseService {
     ''');
 
     await _createVersion2Schema(db);
+    await _createVersion3Schema(db);
   }
 
   Future<void> _upgradeSchema(
@@ -124,6 +125,10 @@ class UserDatabaseService {
   ) async {
     if (oldVersion < 2) {
       await _createVersion2Schema(db);
+    }
+
+    if (oldVersion < 3) {
+      await _createVersion3Schema(db);
     }
   }
 
@@ -167,6 +172,30 @@ class UserDatabaseService {
       'last_activity_date': null,
       'consecutive_days': 0,
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+
+  Future<void> _createVersion3Schema(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS practice_redemptions (
+        redemption_id TEXT PRIMARY KEY NOT NULL,
+        activity_date TEXT NOT NULL,
+        leaves_spent INTEGER NOT NULL
+          CHECK (leaves_spent > 0),
+        questions_granted INTEGER NOT NULL
+          CHECK (questions_granted > 0),
+        balance_after INTEGER NOT NULL
+          CHECK (balance_after >= 0),
+        used_questions_after INTEGER NOT NULL
+          CHECK (used_questions_after >= 0),
+        bonus_questions_after INTEGER NOT NULL
+          CHECK (bonus_questions_after >= 0)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_redemptions_date
+      ON practice_redemptions(activity_date)
+    ''');
   }
 
   Future<void> initialize() async {

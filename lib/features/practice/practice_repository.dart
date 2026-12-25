@@ -13,8 +13,8 @@ class PracticeSnapshot {
     required this.bonusQuestions,
   });
 
-  static const int freeDailyQuestions = 5;
-  static const int questionsPerReward = 5;
+  static const int freeDailyQuestions = 10;
+  static const int questionsPerReward = 10;
 
   final String date;
   final int usedQuestions;
@@ -46,6 +46,28 @@ class PracticeAnswerResult {
   final int balance;
   final PracticeSnapshot practice;
   final bool replayed;
+}
+
+enum PracticeRedemptionStatus {
+  purchased,
+  insufficientLeaves,
+  allowanceRemaining,
+}
+
+class PracticeRedemptionResult {
+  const PracticeRedemptionResult({
+    required this.status,
+    required this.balance,
+    required this.practice,
+    this.replayed = false,
+  });
+
+  final PracticeRedemptionStatus status;
+  final int balance;
+  final PracticeSnapshot practice;
+  final bool replayed;
+
+  bool get accepted => status == PracticeRedemptionStatus.purchased;
 }
 
 class PracticeRepository {
@@ -310,6 +332,112 @@ class PracticeRepository {
     });
   }
 
+  static const int redemptionCost = 5;
+  static const int questionsPerRedemption = 10;
+
+  static String createRedemptionId() => createSubmissionId();
+
+  Future<PracticeRedemptionResult> redeemQuestions({
+    required String redemptionId,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(redemptionId)) {
+      throw ArgumentError('Invalid redemption ID.');
+    }
+
+    final date = dateKey(_now());
+    final db = _database ?? await UserDatabaseService.instance.database;
+
+    return db.transaction((txn) async {
+      final receipts = await txn.query(
+        'practice_redemptions',
+        where: 'redemption_id = ?',
+        whereArgs: [redemptionId],
+        limit: 1,
+      );
+
+      if (receipts.isNotEmpty) {
+        final receipt = receipts.single;
+
+        return PracticeRedemptionResult(
+          status: PracticeRedemptionStatus.purchased,
+          balance: receipt['balance_after'] as int,
+          practice: PracticeSnapshot(
+            date: receipt['activity_date'] as String,
+            usedQuestions: receipt['used_questions_after'] as int,
+            bonusQuestions: receipt['bonus_questions_after'] as int,
+          ),
+          replayed: true,
+        );
+      }
+
+      final practice = await _readPractice(txn, date);
+      final balanceBefore = await _readBalance(txn);
+
+      if (practice.canPractice) {
+        return PracticeRedemptionResult(
+          status: PracticeRedemptionStatus.allowanceRemaining,
+          balance: balanceBefore,
+          practice: practice,
+        );
+      }
+
+      if (balanceBefore < redemptionCost) {
+        return PracticeRedemptionResult(
+          status: PracticeRedemptionStatus.insufficientLeaves,
+          balance: balanceBefore,
+          practice: practice,
+        );
+      }
+
+      final balanceAfter = balanceBefore - redemptionCost;
+      final bonusAfter = practice.bonusQuestions + questionsPerRedemption;
+
+      await _ensurePracticeDay(txn, date);
+
+      final updatedBalance = await txn.update(
+        'leaf_balance',
+        {'balance': balanceAfter},
+        where: 'id = ?',
+        whereArgs: [1],
+      );
+
+      if (updatedBalance != 1) {
+        throw StateError('Could not deduct LeafPoints.');
+      }
+
+      final updatedPractice = await txn.update(
+        'daily_practice',
+        {'bonus_questions': bonusAfter},
+        where: 'activity_date = ?',
+        whereArgs: [date],
+      );
+
+      if (updatedPractice != 1) {
+        throw StateError('Could not grant purchased questions.');
+      }
+
+      await txn.insert('practice_redemptions', {
+        'redemption_id': redemptionId,
+        'activity_date': date,
+        'leaves_spent': redemptionCost,
+        'questions_granted': questionsPerRedemption,
+        'balance_after': balanceAfter,
+        'used_questions_after': practice.usedQuestions,
+        'bonus_questions_after': bonusAfter,
+      });
+
+      return PracticeRedemptionResult(
+        status: PracticeRedemptionStatus.purchased,
+        balance: balanceAfter,
+        practice: PracticeSnapshot(
+          date: date,
+          usedQuestions: practice.usedQuestions,
+          bonusQuestions: bonusAfter,
+        ),
+      );
+    });
+  }
+
   Future<PracticeSnapshot> grantRewardedQuestions() async {
     final date = dateKey(_now());
     final db = _database ?? await UserDatabaseService.instance.database;
@@ -354,7 +482,7 @@ class PracticeRepository {
 
       final updated = await txn.update(
         'daily_practice',
-        {'used_questions': 0},
+        {'used_questions': 0, 'bonus_questions': 0},
         where: 'activity_date = ?',
         whereArgs: [date],
       );

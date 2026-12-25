@@ -53,18 +53,18 @@ void main() {
   }
 
   Future<void> exhaustAllowance() async {
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < 10; i++) {
       final result = await answer('word_$i');
       expect(result.accepted, isTrue);
     }
   }
 
-  test('new user starts with five free questions', () async {
+  test('new user starts with ten free questions', () async {
     final result = await repository.loadPractice();
 
     expect(result.usedQuestions, 0);
     expect(result.bonusQuestions, 0);
-    expect(result.remainingQuestions, 5);
+    expect(result.remainingQuestions, 10);
     expect(result.canPractice, isTrue);
   });
 
@@ -162,7 +162,7 @@ void main() {
     expect((await repository.loadPractice()).usedQuestions, 1);
   });
 
-  test('sixth question is rejected without bonus allowance', () async {
+  test('eleventh question is rejected without bonus allowance', () async {
     await exhaustAllowance();
 
     final result = await answer('word_extra');
@@ -170,26 +170,26 @@ void main() {
     expect(result.accepted, isFalse);
     expect(result.leafDelta, 0);
     expect(result.practice.remainingQuestions, 0);
-    expect(await balance(), 5);
-    expect(await count('practice_submissions'), 5);
-    expect(await count('scored_words'), 5);
+    expect(await balance(), 10);
+    expect(await count('practice_submissions'), 10);
+    expect(await count('scored_words'), 10);
   });
 
-  test('reward grants five additional questions', () async {
+  test('reward grants ten additional questions', () async {
     await exhaustAllowance();
 
     final reward = await repository.grantRewardedQuestions();
 
-    expect(reward.bonusQuestions, 5);
-    expect(reward.remainingQuestions, 5);
-    expect(reward.usedQuestions, 5);
+    expect(reward.bonusQuestions, 10);
+    expect(reward.remainingQuestions, 10);
+    expect(reward.usedQuestions, 10);
 
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < 10; i++) {
       expect((await answer('bonus_$i')).accepted, isTrue);
     }
 
     expect((await answer('extra')).accepted, isFalse);
-    expect(await count('practice_submissions'), 10);
+    expect(await count('practice_submissions'), 20);
   });
 
   test('daily allowance resets on the next calendar day', () async {
@@ -203,8 +203,8 @@ void main() {
     expect(result.date, '2026-12-23');
     expect(result.usedQuestions, 0);
     expect(result.bonusQuestions, 0);
-    expect(result.remainingQuestions, 5);
-    expect(await balance(), 5);
+    expect(result.remainingQuestions, 10);
+    expect(await balance(), 10);
   });
 
   test('correct answer updates learning progress', () async {
@@ -302,5 +302,199 @@ void main() {
     expect(retry.leafDelta, 1);
     expect(await balance(), 2);
     expect(retry.practice.usedQuestions, 1);
+  });
+
+  test('redeems five leaves for ten questions', () async {
+    await exhaustAllowance();
+
+    final result = await repository.redeemQuestions(
+      redemptionId: PracticeRepository.createRedemptionId(),
+    );
+
+    expect(result.accepted, isTrue);
+    expect(result.replayed, isFalse);
+    expect(result.balance, 5);
+    expect(await balance(), 5);
+    expect(result.practice.usedQuestions, 10);
+    expect(result.practice.bonusQuestions, 10);
+    expect(result.practice.remainingQuestions, 10);
+    expect(await count('practice_redemptions'), 1);
+    expect(await count('practice_submissions'), 10);
+    expect(await count('scored_words'), 10);
+  });
+
+  test('rejects redemption with insufficient leaves', () async {
+    await exhaustAllowance();
+    await db.update('leaf_balance', {'balance': 4}, where: 'id = 1');
+
+    final result = await repository.redeemQuestions(
+      redemptionId: PracticeRepository.createRedemptionId(),
+    );
+
+    expect(result.accepted, isFalse);
+    expect(result.status, PracticeRedemptionStatus.insufficientLeaves);
+    expect(await balance(), 4);
+    expect(result.practice.remainingQuestions, 0);
+    expect(await count('practice_redemptions'), 0);
+  });
+
+  test('rejects redemption while questions remain', () async {
+    await db.update('leaf_balance', {'balance': 20}, where: 'id = 1');
+
+    final result = await repository.redeemQuestions(
+      redemptionId: PracticeRepository.createRedemptionId(),
+    );
+
+    expect(result.accepted, isFalse);
+    expect(result.status, PracticeRedemptionStatus.allowanceRemaining);
+    expect(await balance(), 20);
+    expect(await count('practice_redemptions'), 0);
+  });
+
+  test('duplicate redemption does not charge twice', () async {
+    await exhaustAllowance();
+
+    final id = PracticeRepository.createRedemptionId();
+
+    final results = await Future.wait(
+      List.generate(5, (_) => repository.redeemQuestions(redemptionId: id)),
+    );
+
+    expect(results.every((result) => result.accepted), isTrue);
+    expect(results.where((result) => !result.replayed).length, 1);
+    expect(await balance(), 5);
+    expect(await count('practice_redemptions'), 1);
+    expect((await repository.loadPractice()).bonusQuestions, 10);
+  });
+
+  test('different concurrent redemption IDs charge only once', () async {
+    await exhaustAllowance();
+
+    final results = await Future.wait(
+      List.generate(
+        5,
+        (_) => repository.redeemQuestions(
+          redemptionId: PracticeRepository.createRedemptionId(),
+        ),
+      ),
+    );
+
+    expect(results.where((result) => result.accepted).length, 1);
+    expect(await balance(), 5);
+    expect(await count('practice_redemptions'), 1);
+  });
+
+  test('can redeem again after using purchased questions', () async {
+    await exhaustAllowance();
+
+    await repository.redeemQuestions(
+      redemptionId: PracticeRepository.createRedemptionId(),
+    );
+
+    for (var i = 0; i < 10; i++) {
+      expect((await answer('word_$i')).accepted, isTrue);
+    }
+
+    final second = await repository.redeemQuestions(
+      redemptionId: PracticeRepository.createRedemptionId(),
+    );
+
+    expect(second.accepted, isTrue);
+    expect(await balance(), 0);
+    expect(second.practice.remainingQuestions, 10);
+    expect(second.practice.bonusQuestions, 20);
+    expect(await count('practice_redemptions'), 2);
+  });
+
+  test('purchased questions expire on the next day', () async {
+    await exhaustAllowance();
+
+    await repository.redeemQuestions(
+      redemptionId: PracticeRepository.createRedemptionId(),
+    );
+
+    now = DateTime(2026, 12, 23);
+
+    final practice = await repository.loadPractice();
+
+    expect(practice.remainingQuestions, 10);
+    expect(practice.bonusQuestions, 0);
+    expect(await balance(), 5);
+    expect(await count('practice_redemptions'), 1);
+  });
+
+  test('failed redemption rolls back balance and allowance', () async {
+    await exhaustAllowance();
+
+    await db.execute('''
+      CREATE TRIGGER force_redemption_failure
+      BEFORE INSERT ON practice_redemptions
+      BEGIN
+        SELECT RAISE(ABORT, 'Simulated redemption failure');
+      END
+    ''');
+
+    final id = PracticeRepository.createRedemptionId();
+
+    await expectLater(
+      repository.redeemQuestions(redemptionId: id),
+      throwsA(isA<DatabaseException>()),
+    );
+
+    expect(await balance(), 10);
+    expect((await repository.loadPractice()).bonusQuestions, 0);
+    expect(await count('practice_redemptions'), 0);
+
+    await db.execute('DROP TRIGGER force_redemption_failure');
+
+    final retry = await repository.redeemQuestions(redemptionId: id);
+
+    expect(retry.accepted, isTrue);
+    expect(await balance(), 5);
+    expect(retry.practice.remainingQuestions, 10);
+  });
+
+  test('DEV reset clears allowance without deleting user progress', () async {
+    await exhaustAllowance();
+
+    await repository.redeemQuestions(
+      redemptionId: PracticeRepository.createRedemptionId(),
+    );
+
+    final tables = [
+      'leaf_balance',
+      'scored_words',
+      'practice_submissions',
+      'practice_redemptions',
+      'learning_progress',
+      'activity_days',
+      'saved_words',
+    ];
+
+    final snapshots = <String, List<Map<String, Object?>>>{};
+
+    for (final table in tables) {
+      snapshots[table] = await db.query(table);
+    }
+
+    final before = await repository.loadPractice();
+
+    expect(before.usedQuestions, 10);
+    expect(before.bonusQuestions, 10);
+
+    final reset = await repository.debugResetDailyQuestions();
+
+    expect(reset.usedQuestions, 0);
+    expect(reset.bonusQuestions, 0);
+    expect(reset.remainingQuestions, 10);
+    expect(reset.canPractice, isTrue);
+
+    for (final table in tables) {
+      expect(
+        await db.query(table),
+        snapshots[table],
+        reason: 'DEV reset unexpectedly modified $table',
+      );
+    }
   });
 }

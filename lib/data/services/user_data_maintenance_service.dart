@@ -92,6 +92,12 @@ class UserDataMaintenanceService {
       );
 
       await txn.delete(
+        'practice_redemptions',
+        where: 'activity_date < ?',
+        whereArgs: [cutoffKey],
+      );
+
+      await txn.delete(
         'activity_days',
         where: 'activity_date < ?',
         whereArgs: [cutoffKey],

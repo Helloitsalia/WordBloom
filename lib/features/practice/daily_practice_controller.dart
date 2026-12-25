@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../garden/leaf_points_controller.dart';
 import 'practice_repository.dart';
 
 class DailyPracticeController extends ChangeNotifier {
@@ -98,6 +99,21 @@ class DailyPracticeController extends ChangeNotifier {
         debugPrint('Developer reset failed: $error');
         return false;
       }
+    });
+  }
+
+  Future<PracticeRedemptionResult> redeemQuestions({
+    required String redemptionId,
+  }) {
+    return _serialize(() async {
+      final result = await _repository.redeemQuestions(
+        redemptionId: redemptionId,
+      );
+
+      await LeafPointsController.instance.refresh();
+      await _readSnapshot();
+
+      return result;
     });
   }
 

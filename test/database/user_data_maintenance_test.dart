@@ -52,6 +52,16 @@ void main() {
         'bonus_questions': 0,
       });
 
+      await db.insert('practice_redemptions', {
+        'redemption_id': 'redemption_$date',
+        'activity_date': date,
+        'leaves_spent': 5,
+        'questions_granted': 10,
+        'balance_after': 15,
+        'used_questions_after': 20,
+        'bonus_questions_after': 10,
+      });
+
       await db.insert('practice_submissions', {
         'submission_id': 'submission_$date',
         'activity_date': date,
@@ -79,6 +89,7 @@ void main() {
     expect((await db.query('scored_words')).length, 4);
     expect((await db.query('daily_practice')).length, 4);
     expect((await db.query('practice_submissions')).length, 4);
+    expect((await db.query('practice_redemptions')).length, 4);
   });
 
   test('removes expired history and preserves cutoff date', () async {
@@ -92,6 +103,7 @@ void main() {
       'scored_words',
       'daily_practice',
       'practice_submissions',
+      'practice_redemptions',
     ]) {
       final rows = await db.query(table, orderBy: 'activity_date ASC');
 
@@ -156,6 +168,7 @@ void main() {
       'scored_words',
       'daily_practice',
       'practice_submissions',
+      'practice_redemptions',
       'streak_checkpoint',
       'app_metadata',
     ];
@@ -182,6 +195,7 @@ void main() {
       'scored_words',
       'daily_practice',
       'practice_submissions',
+      'practice_redemptions',
       'streak_checkpoint',
       'app_metadata',
     ];
@@ -233,6 +247,7 @@ void main() {
       'scored_words',
       'daily_practice',
       'practice_submissions',
+      'practice_redemptions',
     ]) {
       final rows = await db.query(table);
 
