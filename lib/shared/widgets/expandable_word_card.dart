@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/vocabulary_word.dart';
 import 'cefr_badge.dart';
-import '../../features/saved/saved_words_controller.dart';
+import 'bloom_bookmark_button.dart';
 
 class ExpandableWordCard extends StatefulWidget {
   final VocabularyWord word;
@@ -52,27 +52,10 @@ class _ExpandableWordCardState extends State<ExpandableWordCard> {
                   ),
                   CefrBadge(level: word.cefrLevel),
                   const SizedBox(width: 8),
-                  ListenableBuilder(
-                    listenable: SavedWordsController.instance,
-                    builder: (context, _) {
-                      final controller = SavedWordsController.instance;
-
-                      final isSaved = controller.isSaved(word.id);
-
-                      return IconButton(
-                        tooltip: isSaved ? 'Remove saved word' : 'Save word',
-                        icon: Icon(
-                          isSaved
-                              ? Icons.bookmark_rounded
-                              : Icons.bookmark_border_rounded,
-                          size: 22,
-                          color: const Color(0xFF365A48),
-                        ),
-                        onPressed: () {
-                          controller.toggleSaved(word.id);
-                        },
-                      );
-                    },
+                  BloomBookmarkButton(
+                    wordId: word.id,
+                    color: const Color(0xFF365A48),
+                    iconSize: 22,
                   ),
                   Icon(
                     _isExpanded

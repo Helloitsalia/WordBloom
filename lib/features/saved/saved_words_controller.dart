@@ -2,14 +2,25 @@ import 'package:flutter/foundation.dart';
 
 import 'saved_words_repository.dart';
 
+enum SavedWordOperationResult { success, alreadyPending, failed }
+
 class SavedWordsController extends ChangeNotifier {
-  SavedWordsController._();
+  SavedWordsController._(this._repository);
 
-  static final SavedWordsController instance = SavedWordsController._();
+  factory SavedWordsController.forTesting({
+    required SavedWordsRepository repository,
+  }) {
+    return SavedWordsController._(repository);
+  }
 
-  final SavedWordsRepository _repository = SavedWordsRepository.instance;
+  static final SavedWordsController instance = SavedWordsController._(
+    SavedWordsRepository.instance,
+  );
+
+  final SavedWordsRepository _repository;
 
   final Set<String> _savedIds = {};
+  final Set<String> _pendingIds = {};
 
   bool _isLoaded = false;
   Future<void>? _loading;
@@ -19,6 +30,10 @@ class SavedWordsController extends ChangeNotifier {
 
   bool isSaved(String wordId) {
     return _savedIds.contains(wordId);
+  }
+
+  bool isPending(String wordId) {
+    return _pendingIds.contains(wordId);
   }
 
   int get savedCount => _savedIds.length;
@@ -59,21 +74,40 @@ class SavedWordsController extends ChangeNotifier {
     }
   }
 
-  Future<void> toggleSaved(String wordId) {
-    _pendingOperation = _pendingOperation.then((_) => _toggleSaved(wordId));
+  Future<SavedWordOperationResult> toggleSaved(String wordId) {
+    if (wordId.trim().isEmpty) {
+      return Future.value(SavedWordOperationResult.failed);
+    }
 
-    return _pendingOperation;
+    if (!_pendingIds.add(wordId)) {
+      return Future.value(SavedWordOperationResult.alreadyPending);
+    }
+
+    final operation = _pendingOperation.then((_) => _toggleSaved(wordId));
+
+    _pendingOperation = operation.then<void>((_) {});
+
+    notifyListeners();
+
+    return operation;
   }
 
-  Future<void> _toggleSaved(String wordId) async {
+  Future<SavedWordOperationResult> _toggleSaved(String wordId) async {
     try {
       await loadSavedWords();
 
       final updatedIds = await _repository.toggleSaved(wordId);
 
       _applySnapshot(updatedIds);
+
+      return SavedWordOperationResult.success;
     } catch (error) {
       debugPrint('Could not save bookmarks: $error');
+
+      return SavedWordOperationResult.failed;
+    } finally {
+      _pendingIds.remove(wordId);
+      notifyListeners();
     }
   }
 }

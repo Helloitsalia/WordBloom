@@ -1,12 +1,24 @@
+import 'package:sqflite/sqflite.dart';
+
 import '../../data/services/user_database_service.dart';
 
 class SavedWordsRepository {
-  SavedWordsRepository._();
+  SavedWordsRepository._({this._database});
+
+  factory SavedWordsRepository.forTesting({required Database database}) {
+    return SavedWordsRepository._(database: database);
+  }
 
   static final SavedWordsRepository instance = SavedWordsRepository._();
 
+  final Database? _database;
+
+  Future<Database> _getDatabase() async {
+    return _database ?? await UserDatabaseService.instance.database;
+  }
+
   Future<Set<String>> loadSavedIds() async {
-    final db = await UserDatabaseService.instance.database;
+    final db = await _getDatabase();
 
     final rows = await db.query('saved_words', columns: ['word_id']);
 
@@ -18,7 +30,7 @@ class SavedWordsRepository {
       throw ArgumentError('Word ID cannot be empty.');
     }
 
-    final db = await UserDatabaseService.instance.database;
+    final db = await _getDatabase();
 
     return db.transaction((txn) async {
       final deleted = await txn.delete(

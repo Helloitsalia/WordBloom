@@ -4,7 +4,7 @@ import '../../../core/theme/home_card_theme.dart';
 import '../../../data/models/vocabulary_word.dart';
 import '../../../data/models/widget_theme.dart';
 import '../../../data/services/widget_theme_preferences.dart';
-import '../../saved/saved_words_controller.dart';
+import '../../../shared/widgets/bloom_bookmark_button.dart';
 
 class DailyWordCard extends StatelessWidget {
   final VocabularyWord word;
@@ -18,8 +18,6 @@ class DailyWordCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final savedController = SavedWordsController.instance;
-
     return ValueListenableBuilder<WidgetTheme>(
       valueListenable: WidgetThemePreferences.currentTheme,
       builder: (context, selectedTheme, child) {
@@ -45,27 +43,10 @@ class DailyWordCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  ListenableBuilder(
-                    listenable: savedController,
-                    builder: (context, child) {
-                      final isSaved = savedController.isSaved(word.id);
-
-                      return IconButton(
-                        tooltip: isSaved
-                            ? 'Remove saved word'
-                            : 'Save this word',
-                        onPressed: () async {
-                          await savedController.toggleSaved(word.id);
-                        },
-                        icon: Icon(
-                          isSaved
-                              ? Icons.bookmark_rounded
-                              : Icons.bookmark_border_rounded,
-                          size: 24,
-                          color: theme.foreground,
-                        ),
-                      );
-                    },
+                  BloomBookmarkButton(
+                    wordId: word.id,
+                    color: theme.foreground,
+                    iconSize: 24,
                   ),
                 ],
               ),
