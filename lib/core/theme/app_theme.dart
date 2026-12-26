@@ -6,7 +6,9 @@ class AppTheme {
   AppTheme._();
 
   // Default Sage theme
-  static ThemeData get lightTheme {
+  static final ThemeData lightTheme = _buildLightTheme();
+
+  static ThemeData _buildLightTheme() {
     return ThemeData(
       useMaterial3: true,
 

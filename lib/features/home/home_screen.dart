@@ -89,14 +89,18 @@ class _HomeScreenState extends State<HomeScreen> {
     final words = await VocabularyRepository().loadSelectedWords();
 
     if (words.isNotEmpty) {
-      try {
-        await WidgetService.updateDailyWord(DailyWordService.select(words));
-      } catch (error) {
-        debugPrint('Widget update failed: $error');
-      }
+      _syncDailyWordWidget(words);
     }
 
     return words;
+  }
+
+  Future<void> _syncDailyWordWidget(List<VocabularyWord> words) async {
+    try {
+      await WidgetService.updateDailyWord(DailyWordService.select(words));
+    } catch (error) {
+      debugPrint('Widget update failed: $error');
+    }
   }
 
   VocabularyWord selectTodaysWord(List<VocabularyWord> words) {

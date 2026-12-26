@@ -18,6 +18,8 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _selectedIndex = 0;
 
+  final Set<int> _visitedTabs = {0};
+
   final _navigatorKeys = List.generate(4, (_) => GlobalKey<NavigatorState>());
 
   static const List<Widget> _screens = [
@@ -33,11 +35,16 @@ class _MainNavigationState extends State<MainNavigation> {
     FocusManager.instance.primaryFocus?.unfocus();
 
     setState(() {
+      _visitedTabs.add(index);
       _selectedIndex = index;
     });
   }
 
   Widget _buildTab(int index) {
+    if (!_visitedTabs.contains(index)) {
+      return const SizedBox.shrink();
+    }
+
     final active = _selectedIndex == index;
 
     return TickerMode(
