@@ -6,6 +6,7 @@ import '../../data/services/widget_service.dart';
 import '../../data/services/widget_theme_preferences.dart';
 import '../../data/services/widget_theme_policy.dart';
 import '../premium/entitlement_service.dart';
+import '../premium/pro_upgrade_screen.dart';
 
 enum WidgetCategory { word, streak, garden }
 
@@ -467,6 +468,31 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 6),
+              TextButton.icon(
+                onPressed:
+                    _saving ||
+                        EntitlementService.instance.isUpdatingDebugMembership
+                    ? null
+                    : () => ProUpgradeScreen.open(context),
+                icon: const Icon(Icons.auto_awesome_rounded, size: 16),
+                label: const Text('Explore WordBloom Pro'),
+                style: TextButton.styleFrom(
+                  backgroundColor: const Color(0xFFDFD0FA),
+                  foregroundColor: const Color(0xFF63418D),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
               ),
             ],
             const SizedBox(height: 24),

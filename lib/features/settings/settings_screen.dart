@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../premium/entitlement_service.dart';
+import '../premium/pro_upgrade_screen.dart';
 import '../../data/services/word_rotation_preferences.dart';
 import '../../data/services/word_rotation_service.dart';
 
@@ -168,6 +169,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildMembershipCard() {
+    final entitlement = EntitlementService.instance;
+
+    return ListenableBuilder(
+      listenable: entitlement,
+      builder: (context, child) {
+        final isPro = entitlement.isPro;
+
+        return _buildSettingsCard(
+          title: 'WordBloom Pro',
+          subtitle: isPro
+              ? 'Your garden is blooming without limits!'
+              : 'A little more magic for your learning garden.',
+          icon: isPro
+              ? Icons.workspace_premium_rounded
+              : Icons.auto_awesome_rounded,
+          background: isPro ? const Color(0xFFC8DFCF) : const Color(0xFFDFD0FA),
+          foreground: isPro ? const Color(0xFF355C50) : const Color(0xFF63418D),
+          chips: isPro
+              ? const ['Pro active']
+              : const ['Explore Pro', 'Lifetime access'],
+          onTap: () {
+            ProUpgradeScreen.open(context);
+          },
+        );
+      },
     );
   }
 
@@ -444,6 +474,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
           children: [
             _buildHeader(),
+            const SizedBox(height: 20),
+
+            _buildMembershipCard(),
             const SizedBox(height: 28),
 
             _sectionTitle('Learning'),
