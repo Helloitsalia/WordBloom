@@ -30,6 +30,9 @@ class WidgetService {
   }
 
   static Future<void> updateTheme(WidgetTheme theme) async {
+    final effectiveTheme = await WidgetThemePreferences.loadTheme();
+
+    theme = effectiveTheme;
     await HomeWidget.saveWidgetData<int>(
       'widget_background',
       theme.background.toSigned(32),

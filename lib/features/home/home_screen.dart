@@ -105,10 +105,13 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final interval = await WordRotationResolver.loadEffective();
 
+      await WidgetThemePreferences.loadTheme();
+
       if (!mounted || request != _rotationRequest) return;
 
       if (interval == _rotationInterval) {
         _refreshDisplayDate();
+        await _syncWidgets();
         return;
       }
 

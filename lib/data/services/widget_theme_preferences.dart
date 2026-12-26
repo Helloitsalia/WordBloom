@@ -1,26 +1,48 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../features/premium/debug_membership_store.dart';
 import '../models/widget_theme.dart';
+import 'widget_theme_policy.dart';
 
 class WidgetThemePreferences {
   static const String _themeKey = 'wordbloom_widget_theme';
 
   static final ValueNotifier<WidgetTheme> currentTheme = ValueNotifier(
-    WidgetTheme.themes.first,
+    WidgetThemePolicy.fallbackTheme,
   );
 
-  static Future<WidgetTheme> loadTheme() async {
+  static Future<WidgetTheme> loadPreferredTheme() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
 
-    final theme = WidgetTheme.fromId(prefs.getString(_themeKey));
-    currentTheme.value = theme;
+    final stored = prefs.get(_themeKey);
 
-    return theme;
+    return WidgetTheme.fromId(stored is String ? stored : null);
+  }
+
+  static Future<WidgetTheme> loadTheme() async {
+    final preferred = await loadPreferredTheme();
+    final isPro = await DebugMembershipStore.load();
+
+    final effective = WidgetThemePolicy.resolve(preferred.id, isPro: isPro);
+
+    currentTheme.value = effective;
+
+    return effective;
   }
 
   static Future<void> saveTheme(WidgetTheme theme) async {
+    final isPro = await DebugMembershipStore.load();
+
+    if (!WidgetThemePolicy.isKnownTheme(theme.id)) {
+      throw ArgumentError('Unknown widget theme.');
+    }
+
+    if (!WidgetThemePolicy.canApply(theme.id, isPro: isPro)) {
+      throw StateError('This widget theme requires Pro membership.');
+    }
+
     final prefs = await SharedPreferences.getInstance();
 
     final saved = await prefs.setString(_themeKey, theme.id);
@@ -29,6 +51,6 @@ class WidgetThemePreferences {
       throw StateError('Could not save widget theme.');
     }
 
-    currentTheme.value = theme;
+    await loadTheme();
   }
 }

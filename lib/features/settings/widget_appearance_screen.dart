@@ -4,6 +4,8 @@ import '../../core/theme/app_colors.dart';
 import '../../data/models/widget_theme.dart';
 import '../../data/services/widget_service.dart';
 import '../../data/services/widget_theme_preferences.dart';
+import '../../data/services/widget_theme_policy.dart';
+import '../premium/entitlement_service.dart';
 
 enum WidgetCategory { word, streak, garden }
 
@@ -22,20 +24,38 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
 
   bool _loading = true;
   bool _saving = false;
+  bool _wordChanged = false;
+  bool _gardenChanged = false;
 
-  static const _decoratedThemes = {
-    'starry_night',
-    'honey_bear',
-    'little_owl',
-    'dragon_tales',
-    'flower_field',
-    'cosmic_candy',
-  };
+  bool get _isPro => EntitlementService.instance.hasPremiumThemes;
+
+  bool get _previewLocked =>
+      !WidgetThemePolicy.canApply(_selectedWord.id, isPro: _isPro);
+
+  bool get _canSave =>
+      !_saving &&
+      !EntitlementService.instance.isUpdatingDebugMembership &&
+      !(_wordChanged && _previewLocked);
+
+  void _membershipChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  static const _decoratedThemes = WidgetThemePolicy.premiumThemeIds;
 
   @override
   void initState() {
     super.initState();
+    EntitlementService.instance.addListener(_membershipChanged);
     _loadThemes();
+  }
+
+  @override
+  void dispose() {
+    EntitlementService.instance.removeListener(_membershipChanged);
+    super.dispose();
   }
 
   Future<void> _loadThemes() async {
@@ -62,13 +82,19 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
   }
 
   Future<void> _saveThemes() async {
+    if (!_canSave) return;
+
     setState(() => _saving = true);
 
     try {
-      await WidgetThemePreferences.saveTheme(_selectedWord);
-      await WidgetService.updateTheme(_selectedWord);
+      if (_wordChanged) {
+        await WidgetThemePreferences.saveTheme(_selectedWord);
+        await WidgetService.updateTheme(_selectedWord);
+      }
 
-      await WidgetService.updateGardenTheme(_selectedGarden);
+      if (_gardenChanged) {
+        await WidgetService.updateGardenTheme(_selectedGarden);
+      }
 
       if (!mounted) return;
 
@@ -100,7 +126,18 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
     return Expanded(
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: _saving ? null : () => setState(() => _category = category),
+        onTap: _saving
+            ? null
+            : () => setState(() {
+                if (category != WidgetCategory.word &&
+                    _wordChanged &&
+                    _previewLocked) {
+                  _selectedWord = WidgetThemePreferences.currentTheme.value;
+                  _wordChanged = false;
+                }
+
+                _category = category;
+              }),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(vertical: 14),
@@ -326,6 +363,7 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
     required bool selected,
     required Widget preview,
     required VoidCallback onTap,
+    bool premium = false,
   }) {
     return InkWell(
       borderRadius: BorderRadius.circular(18),
@@ -337,6 +375,25 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
               fit: StackFit.expand,
               children: [
                 preview,
+                if (premium)
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        _isPro
+                            ? Icons.workspace_premium_outlined
+                            : Icons.lock_outline_rounded,
+                        color: AppColors.sageDark,
+                        size: 15,
+                      ),
+                    ),
+                  ),
                 if (selected)
                   Positioned(
                     bottom: 6,
@@ -392,6 +449,26 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
             _wordPreview(_selectedWord),
             const SizedBox(height: 12),
             Text(_selectedWord.name),
+            if (_previewLocked) ...[
+              const SizedBox(height: 8),
+              const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.lock_outline_rounded,
+                    size: 16,
+                    color: AppColors.sageDark,
+                  ),
+                  SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Preview freely. Unlock with Pro.',
+                      style: TextStyle(fontSize: 12, color: AppColors.sageDark),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 24),
             _themeGrid(
               WidgetTheme.themes.map((theme) {
@@ -399,7 +476,11 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
                   name: theme.name,
                   selected: _selectedWord.id == theme.id,
                   preview: _wordPreview(theme, compact: true),
-                  onTap: () => setState(() => _selectedWord = theme),
+                  premium: WidgetThemePolicy.isPremium(theme.id),
+                  onTap: () => setState(() {
+                    _selectedWord = theme;
+                    _wordChanged = true;
+                  }),
                 );
               }).toList(),
             ),
@@ -437,13 +518,19 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
                 name: 'Desert Bloom',
                 selected: _selectedGarden == 'desert_bloom',
                 preview: _gardenPreview('desert_bloom', compact: true),
-                onTap: () => setState(() => _selectedGarden = 'desert_bloom'),
+                onTap: () => setState(() {
+                  _selectedGarden = 'desert_bloom';
+                  _gardenChanged = true;
+                }),
               ),
               _themeTile(
                 name: 'Blossom Cactus',
                 selected: _selectedGarden == 'blossom_cactus',
                 preview: _gardenPreview('blossom_cactus', compact: true),
-                onTap: () => setState(() => _selectedGarden = 'blossom_cactus'),
+                onTap: () => setState(() {
+                  _selectedGarden = 'blossom_cactus';
+                  _gardenChanged = true;
+                }),
               ),
             ]),
           ],
@@ -524,11 +611,17 @@ class _WidgetAppearanceScreenState extends State<WidgetAppearanceScreen> {
                       width: double.infinity,
                       height: 52,
                       child: FilledButton(
-                        onPressed: _saving ? null : _saveThemes,
+                        onPressed: _canSave ? _saveThemes : null,
                         style: FilledButton.styleFrom(
                           backgroundColor: AppColors.sagePrimary,
                         ),
-                        child: Text(_saving ? 'Saving...' : 'Save appearance'),
+                        child: Text(
+                          _saving
+                              ? 'Saving...'
+                              : _wordChanged && _previewLocked
+                              ? 'Pro membership required'
+                              : 'Save appearance',
+                        ),
                       ),
                     ),
                   ),
