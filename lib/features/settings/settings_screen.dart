@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../premium/entitlement_service.dart';
+import '../../data/services/word_rotation_preferences.dart';
+import '../../data/services/word_rotation_service.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../data/services/collection_preferences.dart';
@@ -19,11 +21,15 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late Future<Set<String>> _collectionsFuture;
 
+  late Future<WordRotationInterval> _rotationFuture;
+  bool _savingRotation = false;
+
   @override
   void initState() {
     super.initState();
 
     _collectionsFuture = CollectionPreferences.loadSelectedCollections();
+    _rotationFuture = WordRotationPreferences.loadPreferred();
   }
 
   List<String> _collectionLabels(Set<String> selected) {
@@ -172,17 +178,209 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _saveRotation(WordRotationInterval interval) async {
+    final entitlement = EntitlementService.instance;
+
+    if (!entitlement.hasCustomWordRotation ||
+        entitlement.isUpdatingDebugMembership ||
+        _savingRotation) {
+      return;
+    }
+
+    setState(() {
+      _savingRotation = true;
+    });
+
+    try {
+      await WordRotationPreferences.savePreferred(
+        interval,
+        isPro: entitlement.isPro,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _rotationFuture = Future.value(interval);
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not save word frequency. Please try again.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _savingRotation = false;
+        });
+      }
+    }
+  }
+
+  Widget _buildWordFrequency() {
+    final entitlement = EntitlementService.instance;
+
+    return ListenableBuilder(
+      listenable: entitlement,
+      builder: (context, child) {
+        final isPro = entitlement.hasCustomWordRotation;
+
+        return Material(
+          color: AppColors.sageCard,
+          borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: AppColors.sageBackground,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.schedule_rounded,
+                        color: AppColors.sageDark,
+                        size: 25,
+                      ),
+                    ),
+                    const Spacer(),
+                    Icon(
+                      isPro
+                          ? Icons.workspace_premium_outlined
+                          : Icons.lock_outline_rounded,
+                      color: AppColors.sageDark,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Word frequency',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.sageDark,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  isPro
+                      ? 'Choose how often a new word blooms.'
+                      : 'A new word every 24 hours.',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.sageDark,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                if (!isPro) ...[
+                  const Row(
+                    children: [
+                      Icon(
+                        Icons.check_circle_outline,
+                        color: AppColors.sagePrimary,
+                      ),
+                      SizedBox(width: 10),
+                      Text('Every 24 hours'),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Custom frequency is a Pro feature.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.sageSecondary,
+                    ),
+                  ),
+                ] else
+                  FutureBuilder<WordRotationInterval>(
+                    future: _rotationFuture,
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _rotationFuture =
+                                  WordRotationPreferences.loadPreferred();
+                            });
+                          },
+                          child: const Text('Try again'),
+                        );
+                      }
+
+                      if (!snapshot.hasData) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+
+                      final selected = snapshot.data!;
+                      final busy =
+                          _savingRotation ||
+                          entitlement.isUpdatingDebugMembership;
+
+                      return Column(
+                        children: [
+                          for (final interval in WordRotationInterval.values)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              enabled: !busy,
+                              leading: Icon(
+                                selected == interval
+                                    ? Icons.radio_button_checked
+                                    : Icons.radio_button_unchecked,
+                                color: AppColors.sagePrimary,
+                              ),
+                              title: Text(
+                                'Every ${interval.hours} hours',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppColors.sageDark,
+                                ),
+                              ),
+                              subtitle: Text(
+                                interval.wordsPerDay == 1
+                                    ? '1 word per day'
+                                    : '${interval.wordsPerDay} words per day',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.sageSecondary,
+                                ),
+                              ),
+                              selected: selected == interval,
+                              onTap: busy || selected == interval
+                                  ? null
+                                  : () => _saveRotation(interval),
+                            ),
+                          if (_savingRotation) const LinearProgressIndicator(),
+                        ],
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildDebugMembership() {
     final entitlement = EntitlementService.instance;
 
     return ListenableBuilder(
       listenable: entitlement,
       builder: (context, child) {
-        return Container(
-          decoration: BoxDecoration(
-            color: AppColors.sageCard,
-            borderRadius: BorderRadius.circular(22),
-          ),
+        return Material(
+          color: AppColors.sageCard,
+          borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias,
           child: SwitchListTile(
             secondary: const Icon(
               Icons.workspace_premium_outlined,
@@ -195,9 +393,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   : 'Current tier: Free (debug only)',
             ),
             value: entitlement.isPro,
-            onChanged: (enabled) {
-              entitlement.debugSetPro(enabled);
-            },
+            onChanged: _savingRotation || entitlement.isUpdatingDebugMembership
+                ? null
+                : (enabled) async {
+                    try {
+                      await entitlement.setPersistentDebugMembership(enabled);
+                    } catch (error) {
+                      if (!context.mounted) return;
+
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Could not update debug membership.'),
+                        ),
+                      );
+                    }
+                  },
           ),
         );
       },
@@ -271,6 +481,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 );
               },
             ),
+
+            const SizedBox(height: 12),
+
+            _buildWordFrequency(),
 
             const SizedBox(height: 24),
 

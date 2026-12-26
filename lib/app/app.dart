@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
 import '../data/services/calendar_day_service.dart';
+import '../data/services/word_rotation_clock.dart';
 import '../data/services/collection_preferences.dart';
 import '../data/services/foreground_refresh_coordinator.dart';
 import '../data/services/foreground_refresh_service.dart';
@@ -19,7 +20,12 @@ class _WordBloomAppState extends State<WordBloomApp>
     with WidgetsBindingObserver {
   late Future<bool> _onboardingFuture;
   final _refreshCoordinator = ForegroundRefreshCoordinator(
-    checkCalendar: CalendarDayService.checkForChange,
+    checkCalendar: () {
+      final calendarChanged = CalendarDayService.checkForChange();
+      final rotationChanged = WordRotationClock.checkForChange();
+
+      return calendarChanged || rotationChanged;
+    },
     refresh: ForegroundRefreshService.refresh,
   );
 

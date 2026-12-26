@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 
-import 'daily_word_service.dart';
+import 'refresh_queue.dart';
+import 'word_rotation_resolver.dart';
+import 'word_rotation_service.dart';
 import 'user_storage_service.dart';
 import 'vocabulary_repository.dart';
 import 'widget_service.dart';
@@ -8,19 +10,9 @@ import 'widget_service.dart';
 class WidgetRefreshService {
   WidgetRefreshService._();
 
-  static Future<bool>? _pendingRefresh;
+  static final RefreshQueue _queue = RefreshQueue(refresh: _refresh);
 
-  static Future<bool> refreshAll() async {
-    final refresh = _pendingRefresh ??= _refresh();
-
-    try {
-      return await refresh;
-    } finally {
-      if (identical(_pendingRefresh, refresh)) {
-        _pendingRefresh = null;
-      }
-    }
-  }
+  static Future<bool> refreshAll() => _queue.request();
 
   static Future<bool> _refresh() async {
     try {
@@ -50,7 +42,11 @@ class WidgetRefreshService {
       final words = await VocabularyRepository().loadSelectedWords();
 
       if (words.isNotEmpty) {
-        await WidgetService.updateDailyWord(DailyWordService.select(words));
+        final interval = await WordRotationResolver.loadEffective();
+
+        final word = WordRotationService.select(words, interval: interval);
+
+        await WidgetService.updateDailyWord(word);
       }
     } catch (error) {
       debugPrint('Daily Word widget refresh failed: $error');

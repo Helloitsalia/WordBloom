@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'debug_membership_store.dart';
+
 enum MembershipTier { free, pro }
 
 class EntitlementService extends ChangeNotifier {
@@ -22,6 +24,39 @@ class EntitlementService extends ChangeNotifier {
   bool get canUseRewardedAds => !isPro;
 
   bool get isAdFree => isPro;
+
+  bool _updatingDebugMembership = false;
+
+  bool get isUpdatingDebugMembership => _updatingDebugMembership;
+
+  Future<void> initializeDebugMembership() async {
+    if (!kDebugMode) return;
+
+    try {
+      final enabled = await DebugMembershipStore.load();
+      debugSetPro(enabled);
+    } catch (error) {
+      debugSetPro(false);
+      debugPrint('Debug membership initialization failed: $error');
+    }
+  }
+
+  Future<bool> setPersistentDebugMembership(bool enabled) async {
+    if (!kDebugMode || _updatingDebugMembership) {
+      return false;
+    }
+
+    _updatingDebugMembership = true;
+    notifyListeners();
+
+    try {
+      await DebugMembershipStore.save(enabled);
+      return debugSetPro(enabled);
+    } finally {
+      _updatingDebugMembership = false;
+      notifyListeners();
+    }
+  }
 
   bool debugSetPro(bool enabled) {
     if (!kDebugMode) return false;

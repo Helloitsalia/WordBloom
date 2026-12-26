@@ -4,8 +4,12 @@ import '../../core/theme/app_colors.dart';
 import '../../data/models/vocabulary_word.dart';
 import '../../data/services/collection_preferences.dart';
 import '../../data/services/vocabulary_repository.dart';
-import '../../data/services/calendar_day_service.dart';
-import '../../data/services/daily_word_service.dart';
+import '../../data/services/word_rotation_clock.dart';
+import '../../data/services/word_rotation_preferences.dart';
+import '../../data/services/word_rotation_resolver.dart';
+import '../../data/services/word_rotation_service.dart';
+import '../../data/services/widget_refresh_service.dart';
+import '../premium/entitlement_service.dart';
 import '../../data/services/widget_service.dart';
 import '../../data/services/widget_theme_preferences.dart';
 import '../../shared/widgets/leaf_balance_badge.dart';
@@ -27,13 +31,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _isPracticing = false;
 
+  WordRotationInterval _rotationInterval = WordRotationService.freeInterval;
+
+  int _rotationRequest = 0;
+  VocabularyWord? _practiceWord;
+
   @override
   void initState() {
     super.initState();
 
     _loadAppearance();
 
-    CalendarDayService.changes.addListener(_refreshDisplayDate);
+    WordRotationClock.changes.addListener(_refreshDisplayDate);
+
+    WordRotationPreferences.changes.addListener(_onRotationPolicyChanged);
+
+    EntitlementService.instance.addListener(_onRotationPolicyChanged);
 
     CollectionPreferences.changes.addListener(_onCollectionsChanged);
 
@@ -44,7 +57,11 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     CollectionPreferences.changes.removeListener(_onCollectionsChanged);
 
-    CalendarDayService.changes.removeListener(_refreshDisplayDate);
+    WordRotationClock.changes.removeListener(_refreshDisplayDate);
+
+    WordRotationPreferences.changes.removeListener(_onRotationPolicyChanged);
+
+    EntitlementService.instance.removeListener(_onRotationPolicyChanged);
 
     super.dispose();
   }
@@ -61,18 +78,49 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _refreshDisplayDate() {
-    if (!mounted || _isPracticing) return;
+    if (!mounted) return;
 
     final now = DateTime.now();
 
-    if (DailyWordService.dayNumber(date: now) ==
-        DailyWordService.dayNumber(date: _displayDate)) {
-      return;
-    }
+    final previousSlot = WordRotationService.slotNumber(
+      interval: _rotationInterval,
+      date: _displayDate,
+    );
+
+    final currentSlot = WordRotationService.slotNumber(
+      interval: _rotationInterval,
+      date: now,
+    );
+
+    if (previousSlot == currentSlot) return;
 
     setState(() {
       _displayDate = now;
     });
+  }
+
+  Future<void> _onRotationPolicyChanged() async {
+    final request = ++_rotationRequest;
+
+    try {
+      final interval = await WordRotationResolver.loadEffective();
+
+      if (!mounted || request != _rotationRequest) return;
+
+      if (interval == _rotationInterval) {
+        _refreshDisplayDate();
+        return;
+      }
+
+      setState(() {
+        _rotationInterval = interval;
+        _displayDate = DateTime.now();
+      });
+
+      await _syncWidgets();
+    } catch (error) {
+      debugPrint('Could not refresh word rotation: $error');
+    }
   }
 
   void _onCollectionsChanged() {
@@ -80,6 +128,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     setState(() {
       _isPracticing = false;
+      _practiceWord = null;
       _displayDate = DateTime.now();
       _wordsFuture = _loadWordsAndSyncWidget();
     });
@@ -88,27 +137,42 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<List<VocabularyWord>> _loadWordsAndSyncWidget() async {
     final words = await VocabularyRepository().loadSelectedWords();
 
-    if (words.isNotEmpty) {
-      _syncDailyWordWidget(words);
+    final request = ++_rotationRequest;
+    final interval = await WordRotationResolver.loadEffective();
+
+    if (mounted && request == _rotationRequest) {
+      setState(() {
+        _rotationInterval = interval;
+        _displayDate = DateTime.now();
+      });
+    }
+
+    if (mounted && words.isNotEmpty) {
+      _syncWidgets();
     }
 
     return words;
   }
 
-  Future<void> _syncDailyWordWidget(List<VocabularyWord> words) async {
+  Future<void> _syncWidgets() async {
     try {
-      await WidgetService.updateDailyWord(DailyWordService.select(words));
+      await WidgetRefreshService.refreshAll();
     } catch (error) {
-      debugPrint('Widget update failed: $error');
+      debugPrint('Widget synchronization failed: $error');
     }
   }
 
   VocabularyWord selectTodaysWord(List<VocabularyWord> words) {
-    return DailyWordService.select(words, date: _displayDate);
+    return WordRotationService.select(
+      words,
+      interval: _rotationInterval,
+      date: _displayDate,
+    );
   }
 
-  void _startPractice() {
+  void _startPractice(VocabularyWord word) {
     setState(() {
+      _practiceWord = word;
       _isPracticing = true;
     });
   }
@@ -116,6 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _finishPractice() {
     setState(() {
       _isPracticing = false;
+      _practiceWord = null;
       _displayDate = DateTime.now();
     });
   }
@@ -179,7 +244,10 @@ class _HomeScreenState extends State<HomeScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              WordPracticeCard(word: todaysWord, allWords: words),
+              WordPracticeCard(
+                word: _practiceWord ?? todaysWord,
+                allWords: words,
+              ),
               const SizedBox(height: 12),
               TextButton.icon(
                 onPressed: _finishPractice,
@@ -196,7 +264,10 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         }
 
-        return DailyWordCard(word: todaysWord, onLearnPressed: _startPractice);
+        return DailyWordCard(
+          word: todaysWord,
+          onLearnPressed: () => _startPractice(todaysWord),
+        );
       },
     );
   }
