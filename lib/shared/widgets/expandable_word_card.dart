@@ -48,7 +48,21 @@ class _ExpandableWordCardState extends State<ExpandableWordCard> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(word.word, style: theme.textTheme.titleLarge),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(word.word, style: theme.textTheme.titleLarge),
+                        if (word.partOfSpeech.trim().isNotEmpty)
+                          Text(
+                            word.partOfSpeech,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF526B5C),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                   CefrBadge(level: word.cefrLevel),
                   const SizedBox(width: 8),

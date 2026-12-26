@@ -4,10 +4,14 @@ import '../../core/theme/app_colors.dart';
 import '../../shared/widgets/bloom_search_bar.dart';
 import '../../shared/widgets/cefr_badge.dart';
 import '../../shared/widgets/bloom_page_header.dart';
+import '../../shared/widgets/bloom_keyboard_scope.dart';
+import '../../shared/widgets/bloom_empty_state.dart';
+import '../../shared/widgets/bloom_mascot.dart';
 
 import '../../data/models/vocabulary_word.dart';
 import '../../shared/widgets/expandable_word_card.dart';
 import '../../data/services/vocabulary_repository.dart';
+import '../../data/services/vocabulary_search_service.dart';
 
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
@@ -23,6 +27,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   String _selectedLevel = 'All';
 
   final List<String> _levels = ['All', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -36,7 +41,14 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  void _resetScroll() {
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
   }
 
   Widget _buildLevelFilter(String level) {
@@ -55,6 +67,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
           onTap: () {
+            if (_selectedLevel == level) return;
+            _resetScroll();
             setState(() => _selectedLevel = level);
           },
           child: SizedBox(
@@ -76,37 +90,26 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   List<VocabularyWord> _filterWords(List<VocabularyWord> words) {
-    final filtered = words.where((word) {
-      final matchesLevel =
-          _selectedLevel == 'All' || word.cefrLevel == _selectedLevel;
-
-      final query = _searchQuery.toLowerCase().trim();
-
-      final matchesSearch =
-          word.word.toLowerCase().contains(query) ||
-          word.definition.toLowerCase().contains(query);
-
-      return matchesLevel && matchesSearch;
-    }).toList();
-
-    filtered.sort(
-      (a, b) => a.word.toLowerCase().compareTo(b.word.toLowerCase()),
+    return VocabularySearchService.search(
+      words,
+      query: _searchQuery,
+      level: _selectedLevel,
     );
-
-    return filtered;
   }
 
   @override
   Widget build(BuildContext context) {
+    final keyboardOpen = BloomKeyboardScope.isKeyboardOpen(context);
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 136,
+        toolbarHeight: keyboardOpen ? 64 : 136,
         centerTitle: false,
         titleSpacing: 20,
-        title: const BloomPageHeader(
+        title: BloomPageHeader(
           title: 'Discover',
           subtitle: 'Find your next word.',
-          showSubtitle: true,
+          showSubtitle: !keyboardOpen,
+          mascotSize: keyboardOpen ? 48 : 120,
         ),
       ),
       body: FutureBuilder<List<VocabularyWord>>(
@@ -139,6 +142,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   hintText: 'Search words...',
                   query: _searchQuery,
                   onChanged: (value) {
+                    if (_searchQuery == value) return;
+                    _resetScroll();
                     setState(() => _searchQuery = value);
                   },
                 ),
@@ -168,18 +173,30 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 ),
               ),
               Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  itemCount: words.length,
-                  itemBuilder: (context, index) {
-                    final word = words[index];
+                child: words.isEmpty
+                    ? const SingleChildScrollView(
+                        child: BloomEmptyState(
+                          character: MascotCharacter.planet,
+                          title: 'No matching words',
+                          description:
+                              'Try another search or choose a different level.',
+                        ),
+                      )
+                    : ListView.builder(
+                        controller: _scrollController,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        itemCount: words.length,
+                        itemBuilder: (context, index) {
+                          final word = words[index];
 
-                    return ExpandableWordCard(
-                      key: ValueKey(word.id),
-                      word: word,
-                    );
-                  },
-                ),
+                          return ExpandableWordCard(
+                            key: ValueKey(word.id),
+                            word: word,
+                          );
+                        },
+                      ),
               ),
             ],
           );

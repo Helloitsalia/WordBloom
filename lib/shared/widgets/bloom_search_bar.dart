@@ -21,6 +21,11 @@ class BloomSearchBar extends StatelessWidget {
     return TextField(
       controller: controller,
       onChanged: onChanged,
+      textInputAction: TextInputAction.done,
+      autocorrect: false,
+      onSubmitted: (_) {
+        FocusScope.of(context).unfocus();
+      },
       decoration: InputDecoration(
         hintText: hintText,
         hintStyle: const TextStyle(

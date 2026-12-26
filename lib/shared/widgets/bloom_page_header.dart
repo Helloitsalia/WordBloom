@@ -7,12 +7,14 @@ class BloomPageHeader extends StatelessWidget {
   final String title;
   final String subtitle;
   final bool showSubtitle;
+  final double mascotSize;
 
   const BloomPageHeader({
     super.key,
     required this.title,
     required this.subtitle,
     this.showSubtitle = true,
+    this.mascotSize = 120,
   });
 
   @override
@@ -64,7 +66,7 @@ class BloomPageHeader extends StatelessWidget {
             character: isGarden
                 ? MascotCharacter.cactus
                 : MascotCharacter.planet,
-            size: 120,
+            size: mascotSize,
           ),
         ],
       ],

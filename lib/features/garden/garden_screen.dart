@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models/vocabulary_word.dart';
 import '../../data/services/vocabulary_repository.dart';
+import '../../data/services/vocabulary_search_service.dart';
 import '../../shared/widgets/expandable_word_card.dart';
 import '../../shared/widgets/bloom_page_header.dart';
+import '../../shared/widgets/bloom_keyboard_scope.dart';
 import '../../shared/widgets/bloom_search_bar.dart';
 import '../../shared/widgets/bloom_empty_state.dart';
 import '../../shared/widgets/bloom_mascot.dart';
@@ -29,6 +31,7 @@ class _GardenScreenState extends State<GardenScreen> {
   final VocabularyRepository _repository = VocabularyRepository();
 
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
 
   GardenTab _selectedTab = GardenTab.planted;
 
@@ -48,6 +51,7 @@ class _GardenScreenState extends State<GardenScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -98,13 +102,7 @@ class _GardenScreenState extends State<GardenScreen> {
 
   bool _matchesWord(VocabularyWord word) {
     if (_isSearching) {
-      final query = _searchQuery.trim().toLowerCase();
-
-      final inGarden = GardenTab.values.any(
-        (tab) => _belongsToCollection(word, tab),
-      );
-
-      return inGarden && word.word.toLowerCase().contains(query);
+      return GardenTab.values.any((tab) => _belongsToCollection(word, tab));
     }
 
     return _belongsToCollection(word, _selectedTab);
@@ -128,7 +126,15 @@ class _GardenScreenState extends State<GardenScreen> {
     return labels.join(' \u00B7 ');
   }
 
+  void _resetScroll() {
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+  }
+
   void _selectCollection(GardenTab tab) {
+    if (_selectedTab == tab && _searchQuery.isEmpty) return;
+    _resetScroll();
     FocusScope.of(context).unfocus();
     _searchController.clear();
 
@@ -191,30 +197,31 @@ class _GardenScreenState extends State<GardenScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final keyboardOpen = BloomKeyboardScope.isKeyboardOpen(context);
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 136,
+        toolbarHeight: keyboardOpen ? 64 : 136,
         centerTitle: false,
         titleSpacing: 20,
-        title: const BloomPageHeader(
+        title: BloomPageHeader(
           title: 'Garden',
           subtitle: 'Every word is a seed.',
-          showSubtitle: true,
+          showSubtitle: !keyboardOpen,
+          mascotSize: keyboardOpen ? 48 : 120,
         ),
       ),
       body: ListenableBuilder(
         listenable: Listenable.merge([_learning, _saved]),
         builder: (context, child) {
           return SafeArea(
-            child: CustomScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              slivers: [
-                SliverPadding(
+            child: Column(
+              children: [
+                Padding(
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-                  sliver: SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (!keyboardOpen) ...[
                         Row(
                           children: [
                             Expanded(
@@ -247,106 +254,116 @@ class _GardenScreenState extends State<GardenScreen> {
                         ),
 
                         const SizedBox(height: 16),
-
-                        BloomSearchBar(
-                          controller: _searchController,
-                          hintText: 'Search your garden...',
-                          query: _searchQuery,
-                          onChanged: (value) {
-                            setState(() {
-                              _searchQuery = value;
-                            });
-                          },
-                        ),
-
-                        const SizedBox(height: 12),
                       ],
-                    ),
+
+                      BloomSearchBar(
+                        controller: _searchController,
+                        hintText: 'Search your garden...',
+                        query: _searchQuery,
+                        onChanged: (value) {
+                          if (_searchQuery == value) return;
+                          _resetScroll();
+                          setState(() => _searchQuery = value);
+                        },
+                      ),
+
+                      const SizedBox(height: 12),
+                    ],
                   ),
                 ),
+                Expanded(
+                  child: CustomScrollView(
+                    controller: _scrollController,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    slivers: [
+                      FutureBuilder<List<VocabularyWord>>(
+                        future: _wordsFuture,
+                        builder: (context, snapshot) {
+                          if (snapshot.hasError) {
+                            return const SliverToBoxAdapter(
+                              child: Padding(
+                                padding: EdgeInsets.all(20),
+                                child: Text('Could not load vocabulary.'),
+                              ),
+                            );
+                          }
 
-                FutureBuilder<List<VocabularyWord>>(
-                  future: _wordsFuture,
-                  builder: (context, snapshot) {
-                    if (snapshot.hasError) {
-                      return const SliverToBoxAdapter(
-                        child: Padding(
-                          padding: EdgeInsets.all(20),
-                          child: Text('Could not load vocabulary.'),
-                        ),
-                      );
-                    }
+                          if (!snapshot.hasData) {
+                            return const SliverToBoxAdapter(
+                              child: Center(child: CircularProgressIndicator()),
+                            );
+                          }
 
-                    if (!snapshot.hasData) {
-                      return const SliverToBoxAdapter(
-                        child: Center(child: CircularProgressIndicator()),
-                      );
-                    }
+                          final words = VocabularySearchService.search(
+                            snapshot.data!.where(_matchesWord),
+                            query: _searchQuery,
+                            includeDefinitions: false,
+                          );
 
-                    final words = snapshot.data!.where(_matchesWord).toList();
+                          if (words.isEmpty) {
+                            return SliverToBoxAdapter(
+                              child: _buildEmptyState(),
+                            );
+                          }
 
-                    words.sort(
-                      (a, b) =>
-                          a.word.toLowerCase().compareTo(b.word.toLowerCase()),
-                    );
+                          return SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                            sliver: SliverList(
+                              key: ValueKey(
+                                _isSearching ? 'search' : _selectedTab.name,
+                              ),
+                              delegate: SliverChildBuilderDelegate(
+                                (context, index) {
+                                  final word = words[index];
 
-                    if (words.isEmpty) {
-                      return SliverToBoxAdapter(child: _buildEmptyState());
-                    }
-
-                    return SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                      sliver: SliverList(
-                        key: ValueKey(
-                          _isSearching ? 'search' : _selectedTab.name,
-                        ),
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final word = words[index];
-
-                            return Column(
-                              key: ValueKey(word.id),
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (_isSearching)
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      8,
-                                      4,
-                                      8,
-                                      5,
-                                    ),
-                                    child: Text(
-                                      _collectionLabel(word),
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.sageSecondary,
+                                  return Column(
+                                    key: ValueKey(word.id),
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      if (_isSearching)
+                                        Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            8,
+                                            4,
+                                            8,
+                                            5,
+                                          ),
+                                          child: Text(
+                                            _collectionLabel(word),
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: AppColors.sageSecondary,
+                                            ),
+                                          ),
+                                        ),
+                                      ExpandableWordCard(
+                                        key: ValueKey(word.id),
+                                        word: word,
                                       ),
-                                    ),
-                                  ),
-                                ExpandableWordCard(
-                                  key: ValueKey(word.id),
-                                  word: word,
-                                ),
-                              ],
-                            );
-                          },
-                          childCount: words.length,
-                          findChildIndexCallback: (key) {
-                            if (key is! ValueKey<String>) {
-                              return null;
-                            }
+                                    ],
+                                  );
+                                },
+                                childCount: words.length,
+                                findChildIndexCallback: (key) {
+                                  if (key is! ValueKey<String>) {
+                                    return null;
+                                  }
 
-                            final index = words.indexWhere(
-                              (word) => word.id == key.value,
-                            );
+                                  final index = words.indexWhere(
+                                    (word) => word.id == key.value,
+                                  );
 
-                            return index == -1 ? null : index;
-                          },
-                        ),
+                                  return index == -1 ? null : index;
+                                },
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    );
-                  },
+                    ],
+                  ),
                 ),
               ],
             ),
