@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../premium/entitlement_service.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../data/services/collection_preferences.dart';
@@ -169,6 +172,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _buildDebugMembership() {
+    final entitlement = EntitlementService.instance;
+
+    return ListenableBuilder(
+      listenable: entitlement,
+      builder: (context, child) {
+        return Container(
+          decoration: BoxDecoration(
+            color: AppColors.sageCard,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: SwitchListTile(
+            secondary: const Icon(
+              Icons.workspace_premium_outlined,
+              color: AppColors.sageDark,
+            ),
+            title: const Text('Simulate Pro membership'),
+            subtitle: Text(
+              entitlement.isPro
+                  ? 'Current tier: Pro (debug only)'
+                  : 'Current tier: Free (debug only)',
+            ),
+            value: entitlement.isPro,
+            onChanged: (enabled) {
+              entitlement.debugSetPro(enabled);
+            },
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildFooter() {
     return const Column(
       children: [
@@ -251,6 +286,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               chips: const ['Daily Word', 'Streak', 'Garden'],
               onTap: _editWidgetTheme,
             ),
+
+            if (kDebugMode) ...[
+              const SizedBox(height: 24),
+              _sectionTitle('Developer tools'),
+              const SizedBox(height: 12),
+              _buildDebugMembership(),
+            ],
 
             const SizedBox(height: 36),
             _buildFooter(),

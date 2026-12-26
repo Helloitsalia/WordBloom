@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:wordbloom/data/services/user_database_service.dart';
 import 'package:wordbloom/features/practice/practice_repository.dart';
+import 'package:wordbloom/features/premium/entitlement_service.dart';
 
 void main() {
   late Database db;
@@ -496,5 +497,145 @@ void main() {
         reason: 'DEV reset unexpectedly modified $table',
       );
     }
+  });
+
+  group('Pro membership', () {
+    final entitlement = EntitlementService.instance;
+
+    setUp(() {
+      entitlement.debugSetPro(false);
+    });
+
+    tearDown(() {
+      entitlement.debugSetPro(false);
+    });
+
+    test('Pro can continue after exhausting free allowance', () async {
+      await exhaustAllowance();
+
+      entitlement.debugSetPro(true);
+
+      final result = await answer('word_extra');
+
+      expect(result.accepted, isTrue);
+      expect(result.practice.usedQuestions, 11);
+      expect(result.practice.bonusQuestions, 0);
+      expect(await balance(), 11);
+    });
+
+    test('Pro can complete multiple sessions', () async {
+      entitlement.debugSetPro(true);
+
+      for (var i = 0; i < 35; i++) {
+        final result = await answer('pro_word_$i');
+        expect(result.accepted, isTrue);
+      }
+
+      final practice = await repository.loadPractice();
+
+      expect(practice.usedQuestions, 35);
+      expect(practice.bonusQuestions, 0);
+      expect(await balance(), 35);
+      expect(await count('practice_submissions'), 35);
+    });
+
+    test('Pro repeated words do not earn duplicate leaves', () async {
+      entitlement.debugSetPro(true);
+
+      await exhaustAllowance();
+
+      final result = await answer('word_0');
+
+      expect(result.accepted, isTrue);
+      expect(result.newlyScored, isFalse);
+      expect(result.leafDelta, 0);
+      expect(await balance(), 10);
+      expect(result.practice.usedQuestions, 11);
+    });
+
+    test('Pro duplicate submissions remain idempotent', () async {
+      entitlement.debugSetPro(true);
+
+      await exhaustAllowance();
+
+      final id = PracticeRepository.createSubmissionId();
+
+      final first = await answer('pro_extra', id: id);
+      final second = await answer('pro_extra', id: id);
+
+      expect(first.accepted, isTrue);
+      expect(second.replayed, isTrue);
+      expect(await balance(), 11);
+      expect(await count('practice_submissions'), 11);
+      expect((await repository.loadPractice()).usedQuestions, 11);
+    });
+
+    test('Pro cannot spend leaves on extra questions', () async {
+      await exhaustAllowance();
+
+      entitlement.debugSetPro(true);
+
+      final result = await repository.redeemQuestions(
+        redemptionId: PracticeRepository.createRedemptionId(),
+      );
+
+      expect(result.accepted, isFalse);
+      expect(result.status, PracticeRedemptionStatus.allowanceRemaining);
+      expect(await balance(), 10);
+      expect(await count('practice_redemptions'), 0);
+      expect((await repository.loadPractice()).bonusQuestions, 0);
+    });
+
+    test('Pro cannot receive rewarded questions', () async {
+      await exhaustAllowance();
+
+      entitlement.debugSetPro(true);
+
+      await expectLater(
+        repository.grantRewardedQuestions(),
+        throwsA(isA<StateError>()),
+      );
+
+      expect((await repository.loadPractice()).bonusQuestions, 0);
+      expect(await balance(), 10);
+    });
+
+    test('downgrade enforces daily allowance without data loss', () async {
+      entitlement.debugSetPro(true);
+
+      for (var i = 0; i < 20; i++) {
+        expect((await answer('pro_word_$i')).accepted, isTrue);
+      }
+
+      final progressBefore = await db.query('learning_progress');
+
+      entitlement.debugSetPro(false);
+
+      final result = await answer('blocked_word');
+
+      expect(result.accepted, isFalse);
+      expect(result.practice.usedQuestions, 20);
+      expect(await balance(), 20);
+      expect(await count('practice_submissions'), 20);
+      expect(await db.query('learning_progress'), progressBefore);
+    });
+
+    test('downgraded member receives normal allowance next day', () async {
+      entitlement.debugSetPro(true);
+
+      await exhaustAllowance();
+      await answer('pro_extra');
+
+      entitlement.debugSetPro(false);
+
+      now = DateTime(2026, 12, 23);
+
+      final practice = await repository.loadPractice();
+
+      expect(practice.usedQuestions, 0);
+      expect(practice.remainingQuestions, 10);
+      expect((await answer('next_day_word')).accepted, isTrue);
+      expect(await balance(), 12);
+    });
   });
 }

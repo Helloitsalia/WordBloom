@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../data/services/user_database_service.dart';
 import '../garden/learning_progress_repository.dart';
+import '../premium/entitlement_service.dart';
 
 class PracticeSnapshot {
   const PracticeSnapshot({
@@ -232,7 +233,8 @@ class PracticeRepository {
       final practice = await _readPractice(txn, date);
       final balanceBefore = await _readBalance(txn);
 
-      if (!practice.canPractice) {
+      if (!practice.canPractice &&
+          !EntitlementService.instance.hasUnlimitedPractice) {
         return PracticeAnswerResult(
           accepted: false,
           isCorrect: isCorrect,
@@ -373,7 +375,8 @@ class PracticeRepository {
       final practice = await _readPractice(txn, date);
       final balanceBefore = await _readBalance(txn);
 
-      if (practice.canPractice) {
+      if (practice.canPractice ||
+          EntitlementService.instance.hasUnlimitedPractice) {
         return PracticeRedemptionResult(
           status: PracticeRedemptionStatus.allowanceRemaining,
           balance: balanceBefore,
@@ -443,6 +446,10 @@ class PracticeRepository {
     final db = _database ?? await UserDatabaseService.instance.database;
 
     return db.transaction((txn) async {
+      if (!EntitlementService.instance.canUseRewardedAds) {
+        throw StateError('Rewarded questions are unavailable for Pro members.');
+      }
+
       await _ensurePracticeDay(txn, date);
 
       final practice = await _readPractice(txn, date);

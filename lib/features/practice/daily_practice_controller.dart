@@ -1,10 +1,17 @@
 import 'package:flutter/foundation.dart';
 
 import '../garden/leaf_points_controller.dart';
+import '../premium/entitlement_service.dart';
 import 'practice_repository.dart';
 
 class DailyPracticeController extends ChangeNotifier {
-  DailyPracticeController._();
+  DailyPracticeController._() {
+    EntitlementService.instance.addListener(_onEntitlementChanged);
+  }
+
+  void _onEntitlementChanged() {
+    notifyListeners();
+  }
 
   static final DailyPracticeController instance = DailyPracticeController._();
 
@@ -31,7 +38,10 @@ class DailyPracticeController extends ChangeNotifier {
   int get remainingQuestions =>
       (totalAllowance - _usedQuestions).clamp(0, 1000000);
 
-  bool get canPractice => remainingQuestions > 0;
+  bool get hasUnlimitedPractice =>
+      EntitlementService.instance.hasUnlimitedPractice;
+
+  bool get canPractice => hasUnlimitedPractice || remainingQuestions > 0;
 
   bool get dailyFreeCompleted => _usedQuestions >= freeDailyQuestions;
 
@@ -119,6 +129,9 @@ class DailyPracticeController extends ChangeNotifier {
 
   Future<bool> grantRewardedQuestions() {
     return _serialize(() async {
+      if (!EntitlementService.instance.canUseRewardedAds) {
+        return false;
+      }
       try {
         final snapshot = await _repository.grantRewardedQuestions();
 

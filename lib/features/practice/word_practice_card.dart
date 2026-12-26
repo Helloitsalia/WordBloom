@@ -396,7 +396,11 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'WORD PRACTICE',
+              _practice.hasUnlimitedPractice
+                  ? 'PRO PRACTICE'
+                  : _practice.hasUnlimitedPractice
+                  ? 'PRO PRACTICE'
+                  : 'WORD PRACTICE',
               style: TextStyle(
                 color: theme.foreground,
                 fontWeight: FontWeight.bold,
@@ -1087,7 +1091,11 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
             ),
             label: Text(
               _practice.canPractice
-                  ? 'Continue practicing'
+                  ? (_practice.hasUnlimitedPractice
+                        ? 'Start next session'
+                        : (_practice.hasUnlimitedPractice
+                              ? 'Start next session'
+                              : 'Continue practicing'))
                   : 'Daily practice completed',
             ),
           ),
