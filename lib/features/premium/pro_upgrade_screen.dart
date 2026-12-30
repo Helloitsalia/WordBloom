@@ -267,7 +267,7 @@ class ProUpgradeScreen extends StatelessWidget {
           listenable: entitlement,
           builder: (context, child) {
             return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 36, 16, 8),
               children: [
                 _buildHero(entitlement.isPro),
                 const SizedBox(height: 10),
