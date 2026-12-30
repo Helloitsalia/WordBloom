@@ -1,4 +1,4 @@
-package com.example.wordbloom
+package com.helloitsalia.wordbloom
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -1,5 +1,5 @@
 
-package com.example.wordbloom
+package com.helloitsalia.wordbloom
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager

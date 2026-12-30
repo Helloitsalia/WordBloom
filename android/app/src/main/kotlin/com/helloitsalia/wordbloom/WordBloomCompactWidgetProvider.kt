@@ -1,4 +1,4 @@
-package com.example.wordbloom
+package com.helloitsalia.wordbloom
 
 class WordBloomCompactWidgetProvider : WordBloomWidgetProvider() {
 
