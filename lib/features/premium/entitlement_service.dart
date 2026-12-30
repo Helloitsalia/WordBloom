@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'debug_membership_store.dart';
+import 'membership_resolver.dart';
 
 enum MembershipTier { free, pro }
 
@@ -33,7 +34,7 @@ class EntitlementService extends ChangeNotifier {
     if (!kDebugMode) return;
 
     try {
-      final enabled = await DebugMembershipStore.load();
+      final enabled = await MembershipResolver.loadIsPro();
       debugSetPro(enabled);
     } catch (error) {
       debugSetPro(false);

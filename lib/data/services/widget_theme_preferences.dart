@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../features/premium/debug_membership_store.dart';
+import '../../features/premium/membership_resolver.dart';
 import '../models/widget_theme.dart';
 import 'widget_theme_policy.dart';
 
@@ -23,7 +23,7 @@ class WidgetThemePreferences {
 
   static Future<WidgetTheme> loadTheme() async {
     final preferred = await loadPreferredTheme();
-    final isPro = await DebugMembershipStore.load();
+    final isPro = await MembershipResolver.loadIsPro();
 
     final effective = WidgetThemePolicy.resolve(preferred.id, isPro: isPro);
 
@@ -33,7 +33,7 @@ class WidgetThemePreferences {
   }
 
   static Future<void> saveTheme(WidgetTheme theme) async {
-    final isPro = await DebugMembershipStore.load();
+    final isPro = await MembershipResolver.loadIsPro();
 
     if (!WidgetThemePolicy.isKnownTheme(theme.id)) {
       throw ArgumentError('Unknown widget theme.');
