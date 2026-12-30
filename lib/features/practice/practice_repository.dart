@@ -281,12 +281,7 @@ class PracticeRepository {
         }
       }
 
-      if (isCorrect) {
-        await _learning.recordCorrectWord(txn, wordId);
-        await _learning.addToRepeat(txn, wordId);
-      } else {
-        await _learning.movePlantedWordToRepeat(txn, wordId);
-      }
+      await _learning.recordPracticeAnswer(txn, wordId, isCorrect: isCorrect);
 
       final usedAfter = practice.usedQuestions + 1;
       final leafDelta = balanceAfter - balanceBefore;

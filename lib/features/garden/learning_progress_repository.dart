@@ -77,6 +77,28 @@ class LearningProgressRepository {
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
+  Future<void> recordPracticeAnswer(
+    DatabaseExecutor executor,
+    String wordId, {
+    required bool isCorrect,
+  }) async {
+    await _ensureWord(executor, wordId);
+
+    final updated = await executor.update(
+      _table,
+      {
+        'status': isCorrect ? 'planted' : 'repeat',
+        if (isCorrect) 'practiced_correctly': 1,
+      },
+      where: 'word_id = ?',
+      whereArgs: [wordId],
+    );
+
+    if (updated != 1) {
+      throw StateError('Could not update learning progress.');
+    }
+  }
+
   Future<void> recordCorrectWord(
     DatabaseExecutor executor,
     String wordId,

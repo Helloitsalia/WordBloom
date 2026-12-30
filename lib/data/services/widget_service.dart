@@ -6,11 +6,41 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/vocabulary_word.dart';
 import '../models/widget_theme.dart';
 import 'streak_service.dart';
+import 'refresh_queue.dart';
 import 'user_storage_service.dart';
 import '../../features/garden/learning_progress_repository.dart';
 import 'widget_theme_preferences.dart';
 
 class WidgetService {
+  static final RefreshQueue _streakQueue = RefreshQueue(
+    refresh: () => _runProgressUpdate(_writeStreak, 'Streak'),
+  );
+
+  static final RefreshQueue _gardenQueue = RefreshQueue(
+    refresh: () => _runProgressUpdate(_writeGarden, 'Garden'),
+  );
+
+  static Future<bool> _runProgressUpdate(
+    Future<void> Function() update,
+    String name,
+  ) async {
+    try {
+      await update();
+      return true;
+    } catch (error) {
+      debugPrint('$name widget update failed: $error');
+      return false;
+    }
+  }
+
+  static Future<void> updatePracticeWidgetsSafely() async {
+    try {
+      await Future.wait([_streakQueue.request(), _gardenQueue.request()]);
+    } catch (error) {
+      debugPrint('Practice widget synchronization failed: $error');
+    }
+  }
+
   static Future<void> updateDailyWord(VocabularyWord word) async {
     await HomeWidget.saveWidgetData<String>('daily_word', word.word);
 
@@ -55,6 +85,12 @@ class WidgetService {
   }
 
   static Future<void> updateStreak() async {
+    if (!await _streakQueue.request()) {
+      throw StateError('Streak widget update failed.');
+    }
+  }
+
+  static Future<void> _writeStreak() async {
     final today = DateTime.now();
 
     final snapshot = await StreakService.load(date: today);
@@ -89,6 +125,12 @@ class WidgetService {
   );
 
   static Future<void> updateGarden() async {
+    if (!await _gardenQueue.request()) {
+      throw StateError('Garden widget update failed.');
+    }
+  }
+
+  static Future<void> _writeGarden() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
 

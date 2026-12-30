@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -66,8 +67,6 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
   bool _sessionComplete = false;
   bool _sessionInitialized = false;
   bool _wasDailyLimited = false;
-  bool _isPlanting = false;
-  bool _plantSaveFailed = false;
 
   @override
   void initState() {
@@ -204,8 +203,6 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
     _earnedPoint = false;
     _lastLeafDelta = 0;
     _saveFailed = false;
-    _isPlanting = false;
-    _plantSaveFailed = false;
     _generateOptions();
   }
 
@@ -241,13 +238,7 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
       ]);
 
       if (result.accepted) {
-        try {
-          await WidgetService.updateStreak();
-        } catch (error) {
-          debugPrint('Could not update streak widget: $error');
-        }
-
-        await WidgetService.updateGardenSafely();
+        unawaited(WidgetService.updatePracticeWidgetsSafely());
       }
 
       if (!mounted) return;
@@ -288,24 +279,6 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
         _saveFailed = true;
       });
     }
-  }
-
-  Future<void> _plantCurrentWord() async {
-    if (!_hasChecked || !_wasCorrect || _isPlanting) return;
-
-    setState(() {
-      _isPlanting = true;
-      _plantSaveFailed = false;
-    });
-
-    final saved = await _learning.plantWord(_currentWord.id);
-
-    if (!mounted) return;
-
-    setState(() {
-      _isPlanting = false;
-      _plantSaveFailed = !saved;
-    });
   }
 
   void _nextQuestion() {
@@ -549,21 +522,28 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
 
         const SizedBox(height: 8),
 
-        if (!_hasChecked)
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _selectedAnswer == null || _isSubmitting
-                  ? null
-                  : _checkAnswer,
-              child: Text(
-                _isSubmitting ? 'Saving answer...' : 'Check my answer',
-              ),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: _hasChecked
+                ? _nextQuestion
+                : (_selectedAnswer == null || _isSubmitting)
+                ? null
+                : _checkAnswer,
+            child: Text(
+              _hasChecked
+                  ? (_questionNumber >= _sessionLimit ||
+                            _sessionWords.length >= widget.allWords.length ||
+                            !_practice.canPractice
+                        ? 'See my results'
+                        : 'Next question')
+                  : (_isSubmitting ? 'Saving answer...' : 'Check my answer'),
             ),
           ),
+        ),
 
         if (_saveFailed)
-          Padding(
+          const Padding(
             padding: EdgeInsets.only(top: 12),
             child: Text(
               'Could not save your result. Please try again.',
@@ -572,148 +552,44 @@ class _WordPracticeCardState extends State<WordPracticeCard> {
           ),
 
         if (_hasChecked) ...[
-          const SizedBox(height: 8),
-
+          const SizedBox(height: 10),
           Row(
             children: [
-              const BloomMascot(character: MascotCharacter.leaf, size: 36),
-              const SizedBox(width: 10),
+              const BloomMascot(character: MascotCharacter.leaf, size: 28),
+              const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  _wasCorrect
-                      ? (_lastLeafDelta > 0
-                            ? 'Correct! +1 leaf!'
-                            : 'Correct! Already scored today.')
-                      : (!_earnedPoint
-                            ? 'Not quite! Already scored today.'
-                            : _lastLeafDelta < 0
-                            ? 'Not quite! -1 leaf'
-                            : 'Not quite! No leaves lost.'),
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: theme.foreground,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _wasCorrect
+                          ? (_lastLeafDelta > 0
+                                ? 'Correct! +1 leaf!'
+                                : 'Correct! Already scored today.')
+                          : (!_earnedPoint
+                                ? 'Not quite! Already scored today.'
+                                : _lastLeafDelta < 0
+                                ? 'Not quite! -1 leaf'
+                                : 'Not quite! No leaves lost.'),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: theme.foreground,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _learning.isPlanted(_currentWord.id)
+                          ? 'Planted in your Garden'
+                          : _learning.isInRepeat(_currentWord.id)
+                          ? 'Added to Repeat'
+                          : 'Learning progress updated',
+                      style: TextStyle(fontSize: 13, color: theme.foreground),
+                    ),
+                  ],
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 8),
-
-          if (_wasCorrect) ...[
-            // Correct answer: offer Garden or Repeat.
-            if (_learning.isPlanted(_currentWord.id))
-              Row(
-                children: [
-                  Icon(Icons.check_circle, color: theme.foreground),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Planted in your Garden!',
-                      style: TextStyle(
-                        color: theme.foreground,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              )
-            else
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _isPlanting ? null : _plantCurrentWord,
-                      icon: const Icon(Icons.spa_outlined, size: 18),
-                      label: Text(
-                        _isPlanting ? 'Planting...' : 'Add to Garden',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          _learning.isInRepeat(_currentWord.id)
-                              ? Icons.check_circle_outline
-                              : Icons.error_outline,
-                          color: _learning.isInRepeat(_currentWord.id)
-                              ? theme.foreground
-                              : Colors.red,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            _learning.isInRepeat(_currentWord.id)
-                                ? 'In Repeat'
-                                : 'Repeat save failed',
-                            style: TextStyle(
-                              color: theme.foreground,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-
-            if (_plantSaveFailed)
-              Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text(
-                  'Could not save this word. Please try again.',
-                  style: TextStyle(color: Colors.red),
-                ),
-              ),
-          ] else ...[
-            // Incorrect answer: Repeat is automatic.
-            Row(
-              children: [
-                Icon(
-                  _learning.isInRepeat(_currentWord.id)
-                      ? Icons.check_circle_outline
-                      : Icons.error_outline,
-                  color: _learning.isInRepeat(_currentWord.id)
-                      ? theme.foreground
-                      : Colors.red,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _learning.isInRepeat(_currentWord.id)
-                        ? 'Added to Repeat — keep practicing!'
-                        : 'Could not add to Repeat',
-
-                    style: TextStyle(
-                      color: theme.foreground,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-
-          const SizedBox(height: 8),
-
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: _isPlanting ? null : _nextQuestion,
-              icon: const Icon(Icons.arrow_forward),
-              label: Text(
-                _questionNumber >= _sessionLimit || !_practice.canPractice
-                    ? 'See my results'
-                    : 'Next question',
-              ),
-            ),
           ),
         ],
       ],

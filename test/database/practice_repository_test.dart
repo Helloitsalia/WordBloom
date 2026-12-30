@@ -215,9 +215,61 @@ void main() {
 
     expect(row['word_id'], 'word_a');
     expect(row['practiced_correctly'], 1);
-    expect(row['status'], 'repeat');
+    expect(row['status'], 'planted');
     expect(await count('activity_days'), 1);
   });
+
+  test('first incorrect answer automatically enters Repeat', () async {
+    await answer('word_a', correct: false);
+
+    final row = (await db.query('learning_progress')).single;
+
+    expect(row['status'], 'repeat');
+    expect(row['practiced_correctly'], 0);
+  });
+
+  test('correct answer moves a Repeat word to Planted', () async {
+    await answer('word_a', correct: false);
+    await answer('word_a');
+
+    final row = (await db.query('learning_progress')).single;
+
+    expect(row['status'], 'planted');
+    expect(row['practiced_correctly'], 1);
+    expect(await count('learning_progress'), 1);
+  });
+
+  test('repeated correct answers do not create duplicate words', () async {
+    await answer('word_a');
+    await answer('word_a');
+
+    final row = (await db.query('learning_progress')).single;
+
+    expect(row['status'], 'planted');
+    expect(row['practiced_correctly'], 1);
+    expect(await count('learning_progress'), 1);
+    expect(await balance(), 1);
+  });
+
+  test(
+    'replayed submission does not overwrite newer learning status',
+    () async {
+      final originalId = PracticeRepository.createSubmissionId();
+
+      await answer('word_a', id: originalId);
+      await answer('word_a', correct: false);
+
+      final replay = await answer('word_a', id: originalId);
+
+      expect(replay.replayed, isTrue);
+
+      final row = (await db.query('learning_progress')).single;
+
+      expect(row['status'], 'repeat');
+      expect(row['practiced_correctly'], 1);
+      expect(await count('practice_submissions'), 2);
+    },
+  );
 
   test('incorrect answer moves planted word to Repeat', () async {
     await db.insert('learning_progress', {

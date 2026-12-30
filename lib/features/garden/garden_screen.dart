@@ -152,14 +152,24 @@ class _GardenScreenState extends State<GardenScreen> {
   }) {
     final selected = !_isSearching && _selectedTab == tab;
 
-    final foreground = selected ? Colors.white : AppColors.sagePrimary;
+    final (background, foreground) = switch (tab) {
+      GardenTab.planted => (const Color(0xFFCEE7B9), const Color(0xFF3C6132)),
+      GardenTab.repeat => (const Color(0xFFFFE1AF), const Color(0xFF88602E)),
+      GardenTab.saved => (const Color(0xFFDCD0F4), const Color(0xFF66518C)),
+    };
 
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? AppColors.sagePrimary : AppColors.sageCard,
-        borderRadius: BorderRadius.circular(18),
+        color: background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(
+            color: selected ? foreground : Colors.transparent,
+            width: 2,
+          ),
+        ),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
           onTap: () => _selectCollection(tab),
@@ -175,7 +185,7 @@ class _GardenScreenState extends State<GardenScreen> {
                   style: TextStyle(
                     fontSize: 25,
                     fontWeight: FontWeight.w700,
-                    color: selected ? Colors.white : AppColors.sageDark,
+                    color: foreground,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -184,7 +194,7 @@ class _GardenScreenState extends State<GardenScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: selected ? Colors.white : AppColors.sageSecondary,
+                    color: foreground,
                   ),
                 ),
               ],
