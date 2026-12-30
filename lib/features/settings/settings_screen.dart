@@ -84,87 +84,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildChip(String label, Color foreground) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.sageBackground,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-          color: foreground,
-        ),
-      ),
-    );
-  }
-
   Widget _buildSettingsCard({
     required String title,
     required String subtitle,
     required IconData icon,
     required Color background,
     required Color foreground,
-    required List<String> chips,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
+    bool featured = false,
+    IconData trailingIcon = Icons.chevron_right_rounded,
   }) {
     return Material(
-      color: background,
-      borderRadius: BorderRadius.circular(22),
+      color: featured ? background : Colors.white,
+      borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: EdgeInsets.all(featured ? 14 : 12),
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: AppColors.sageBackground,
-                      borderRadius: BorderRadius.circular(14),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: featured ? AppColors.sageBackground : background,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(icon, color: foreground, size: 23),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: featured ? 17 : 15,
+                        fontWeight: FontWeight.w700,
+                        color: featured ? foreground : AppColors.sageDark,
+                      ),
                     ),
-                    child: Icon(icon, color: foreground, size: 25),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: foreground,
-                    size: 25,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: foreground,
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.35,
+                        color: featured ? foreground : AppColors.sageSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 5),
-              Text(
-                subtitle,
-                style: TextStyle(fontSize: 13, color: foreground, height: 1.4),
-              ),
-              if (chips.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 7,
-                  runSpacing: 7,
-                  children: chips
-                      .map((label) => _buildChip(label, foreground))
-                      .toList(),
-                ),
-              ],
+              const SizedBox(width: 8),
+              Icon(trailingIcon, color: foreground, size: 22),
             ],
           ),
         ),
@@ -183,19 +158,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return _buildSettingsCard(
           title: 'WordBloom Pro',
           subtitle: isPro
-              ? 'Your garden is blooming without limits!'
-              : 'A little more magic for your learning garden.',
+              ? 'Pro active - Lifetime access'
+              : 'Explore Pro - Lifetime access',
           icon: isPro
               ? Icons.workspace_premium_rounded
               : Icons.auto_awesome_rounded,
           background: isPro ? const Color(0xFFC8DFCF) : const Color(0xFFDFD0FA),
           foreground: isPro ? const Color(0xFF355C50) : const Color(0xFF63418D),
-          chips: isPro
-              ? const ['Pro active']
-              : const ['Explore Pro', 'Lifetime access'],
-          onTap: () {
-            ProUpgradeScreen.open(context);
-          },
+          featured: true,
+          onTap: () => ProUpgradeScreen.open(context),
         );
       },
     );
@@ -249,6 +220,69 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _chooseRotation(WordRotationInterval selected) async {
+    final entitlement = EntitlementService.instance;
+
+    if (!entitlement.hasCustomWordRotation ||
+        entitlement.isUpdatingDebugMembership ||
+        _savingRotation) {
+      return;
+    }
+
+    final choice = await showModalBottomSheet<WordRotationInterval>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      isScrollControlled: true,
+      backgroundColor: AppColors.sageBackground,
+      builder: (sheetContext) {
+        return SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.75,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _sectionTitle('Word frequency'),
+                  const SizedBox(height: 12),
+                  for (final interval in WordRotationInterval.values)
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                      leading: Icon(
+                        selected == interval
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked,
+                        color: AppColors.sagePrimary,
+                      ),
+                      title: Text('Every ${interval.hours} hours'),
+                      subtitle: Text(
+                        interval.wordsPerDay == 1
+                            ? '1 word per day'
+                            : '${interval.wordsPerDay} words per day',
+                      ),
+                      selected: selected == interval,
+                      onTap: () {
+                        Navigator.of(sheetContext).pop(interval);
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!mounted || choice == null || choice == selected) return;
+
+    await _saveRotation(choice);
+  }
+
   Widget _buildWordFrequency() {
     final entitlement = EntitlementService.instance;
 
@@ -256,146 +290,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
       listenable: entitlement,
       builder: (context, child) {
         final isPro = entitlement.hasCustomWordRotation;
+        final busy = _savingRotation || entitlement.isUpdatingDebugMembership;
 
-        return Material(
-          color: AppColors.sageCard,
-          borderRadius: BorderRadius.circular(22),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: AppColors.sageBackground,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(
-                        Icons.schedule_rounded,
-                        color: AppColors.sageDark,
-                        size: 25,
-                      ),
-                    ),
-                    const Spacer(),
-                    Icon(
-                      isPro
-                          ? Icons.workspace_premium_outlined
-                          : Icons.lock_outline_rounded,
-                      color: AppColors.sageDark,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                const Text(
-                  'Word frequency',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.sageDark,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  isPro
-                      ? 'Choose how often a new word blooms.'
-                      : 'A new word every 24 hours.',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.sageDark,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                if (!isPro) ...[
-                  const Row(
-                    children: [
-                      Icon(
-                        Icons.check_circle_outline,
-                        color: AppColors.sagePrimary,
-                      ),
-                      SizedBox(width: 10),
-                      Text('Every 24 hours'),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Custom frequency is a Pro feature.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.sageSecondary,
-                    ),
-                  ),
-                ] else
-                  FutureBuilder<WordRotationInterval>(
-                    future: _rotationFuture,
-                    builder: (context, snapshot) {
-                      if (snapshot.hasError) {
-                        return TextButton(
-                          onPressed: () {
-                            setState(() {
-                              _rotationFuture =
-                                  WordRotationPreferences.loadPreferred();
-                            });
-                          },
-                          child: const Text('Try again'),
-                        );
-                      }
+        if (!isPro) {
+          return _buildSettingsCard(
+            title: 'Word frequency',
+            subtitle: 'Every 24 hours',
+            icon: Icons.schedule_rounded,
+            background: const Color(0xFFFFE1AF),
+            foreground: const Color(0xFF88602E),
+            trailingIcon: Icons.lock_outline_rounded,
+            onTap: busy ? null : () => ProUpgradeScreen.open(context),
+          );
+        }
 
-                      if (!snapshot.hasData) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
+        return FutureBuilder<WordRotationInterval>(
+          future: _rotationFuture,
+          builder: (context, snapshot) {
+            final selected = snapshot.data;
+            final failed = snapshot.hasError;
 
-                      final selected = snapshot.data!;
-                      final busy =
-                          _savingRotation ||
-                          entitlement.isUpdatingDebugMembership;
-
-                      return Column(
-                        children: [
-                          for (final interval in WordRotationInterval.values)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              enabled: !busy,
-                              leading: Icon(
-                                selected == interval
-                                    ? Icons.radio_button_checked
-                                    : Icons.radio_button_unchecked,
-                                color: AppColors.sagePrimary,
-                              ),
-                              title: Text(
-                                'Every ${interval.hours} hours',
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  color: AppColors.sageDark,
-                                ),
-                              ),
-                              subtitle: Text(
-                                interval.wordsPerDay == 1
-                                    ? '1 word per day'
-                                    : '${interval.wordsPerDay} words per day',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.sageSecondary,
-                                ),
-                              ),
-                              selected: selected == interval,
-                              onTap: busy || selected == interval
-                                  ? null
-                                  : () => _saveRotation(interval),
-                            ),
-                          if (_savingRotation) const LinearProgressIndicator(),
-                        ],
-                      );
-                    },
-                  ),
-              ],
-            ),
-          ),
+            return _buildSettingsCard(
+              title: 'Word frequency',
+              subtitle: _savingRotation
+                  ? 'Saving...'
+                  : failed
+                  ? 'Could not load. Try again.'
+                  : selected == null
+                  ? 'Loading...'
+                  : 'Every ${selected.hours} hours',
+              icon: Icons.schedule_rounded,
+              background: const Color(0xFFFFE1AF),
+              foreground: const Color(0xFF88602E),
+              onTap: busy
+                  ? null
+                  : failed
+                  ? () {
+                      setState(() {
+                        _rotationFuture =
+                            WordRotationPreferences.loadPreferred();
+                      });
+                    }
+                  : selected == null
+                  ? null
+                  : () => _chooseRotation(selected),
+            );
+          },
         );
       },
     );
@@ -477,7 +417,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 20),
 
             _buildMembershipCard(),
-            const SizedBox(height: 28),
+            const SizedBox(height: 20),
 
             _sectionTitle('Learning'),
             const SizedBox(height: 12),
@@ -505,11 +445,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                 return _buildSettingsCard(
                   title: 'My learning collections',
-                  subtitle: 'Choose the words you want to grow with.',
+                  subtitle: _collectionLabels(selected).join(' - '),
                   icon: Icons.auto_stories_outlined,
-                  background: AppColors.sageCard,
-                  foreground: AppColors.sageDark,
-                  chips: _collectionLabels(selected),
+                  background: const Color(0xFFCEE7B9),
+                  foreground: const Color(0xFF3C6132),
                   onTap: () => _editCollections(selected),
                 );
               },
@@ -519,29 +458,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
             _buildWordFrequency(),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
 
             _sectionTitle('Personalization'),
             const SizedBox(height: 12),
 
             _buildSettingsCard(
               title: 'Widget appearance',
-              subtitle: 'Give your home screen a little magic.',
+              subtitle: 'Daily Word, Streak & Garden',
               icon: Icons.palette_outlined,
-              background: AppColors.lavender,
-              foreground: AppColors.darkPlum,
-              chips: const ['Daily Word', 'Streak', 'Garden'],
+              background: const Color(0xFFDCD0F4),
+              foreground: const Color(0xFF66518C),
               onTap: _editWidgetTheme,
             ),
 
             if (kDebugMode) ...[
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               _sectionTitle('Developer tools'),
               const SizedBox(height: 12),
               _buildDebugMembership(),
             ],
 
-            const SizedBox(height: 36),
+            const SizedBox(height: 24),
             _buildFooter(),
           ],
         ),

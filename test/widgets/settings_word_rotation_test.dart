@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:wordbloom/features/settings/settings_screen.dart';
 import 'package:wordbloom/features/premium/entitlement_service.dart';
+import 'package:wordbloom/features/premium/pro_upgrade_screen.dart';
 import 'package:wordbloom/data/services/word_rotation_preferences.dart';
 import 'package:wordbloom/data/services/word_rotation_service.dart';
 
@@ -17,26 +18,83 @@ Future<void> openSettings(WidgetTester tester) async {
   });
 
   await tester.pumpWidget(const MaterialApp(home: SettingsScreen()));
-
   await tester.pumpAndSettle();
 }
 
-Finder frequencyTile(int hours) {
-  return find.widgetWithText(ListTile, 'Every $hours hours');
+Future<void> tapFrequencyRow(WidgetTester tester) async {
+  final row = find.text('Word frequency');
+
+  expect(row, findsOneWidget);
+  await tester.ensureVisible(row);
+  await tester.tap(row);
+  await tester.pumpAndSettle();
 }
 
-void expectSelected(WidgetTester tester, int hours) {
-  final tile = tester.widget<ListTile>(frequencyTile(hours));
+Future<void> openFrequencySheet(WidgetTester tester) async {
+  await tapFrequencyRow(tester);
 
-  expect(tile.selected, isTrue);
+  expect(find.byType(BottomSheet), findsOneWidget);
+}
+
+Future<void> closeFrequencySheet(WidgetTester tester) async {
+  final sheet = find.byType(BottomSheet);
+
+  expect(sheet, findsOneWidget);
+
+  Navigator.of(tester.element(sheet)).pop();
+  await tester.pumpAndSettle();
+
+  expect(sheet, findsNothing);
+}
+
+Finder frequencyTile(int hours) {
+  return find.descendant(
+    of: find.byType(BottomSheet),
+    matching: find.widgetWithText(ListTile, 'Every $hours hours'),
+  );
+}
+
+Future<void> expectSelected(WidgetTester tester, int hours) async {
+  expect(find.text('Every $hours hours'), findsOneWidget);
+
+  await openFrequencySheet(tester);
+
+  for (final candidate in [24, 12, 6, 3]) {
+    final finder = frequencyTile(candidate);
+
+    expect(finder, findsOneWidget);
+
+    final tile = tester.widget<ListTile>(finder);
+
+    expect(tile.selected, candidate == hours);
+  }
+
+  await closeFrequencySheet(tester);
 }
 
 Future<void> selectFrequency(WidgetTester tester, int hours) async {
+  await openFrequencySheet(tester);
+
   final tile = frequencyTile(hours);
+
+  expect(tile, findsOneWidget);
 
   await tester.ensureVisible(tile);
   await tester.tap(tile);
   await tester.pumpAndSettle();
+
+  expect(find.byType(BottomSheet), findsNothing);
+  expect(find.text('Every $hours hours'), findsOneWidget);
+}
+
+void expectFreeLocked() {
+  expect(find.text('Word frequency'), findsOneWidget);
+  expect(find.text('Every 24 hours'), findsOneWidget);
+  expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
+  expect(find.text('Every 12 hours'), findsNothing);
+  expect(find.text('Every 6 hours'), findsNothing);
+  expect(find.text('Every 3 hours'), findsNothing);
+  expect(find.byType(BottomSheet), findsNothing);
 }
 
 Future<void> toggleMembership(WidgetTester tester) async {
@@ -64,14 +122,7 @@ void main() {
     testWidgets('Free displays locked 24-hour frequency', (tester) async {
       await openSettings(tester);
 
-      expect(find.text('Word frequency'), findsOneWidget);
-      expect(find.text('Every 24 hours'), findsOneWidget);
-
-      expect(find.text('Custom frequency is a Pro feature.'), findsOneWidget);
-
-      expect(find.text('Every 12 hours'), findsNothing);
-      expect(find.text('Every 6 hours'), findsNothing);
-      expect(find.text('Every 3 hours'), findsNothing);
+      expectFreeLocked();
     });
 
     testWidgets('Pro unlocks all four frequency options', (tester) async {
@@ -79,25 +130,22 @@ void main() {
       await toggleMembership(tester);
 
       expect(entitlement.isPro, isTrue);
+      expect(find.byIcon(Icons.lock_outline_rounded), findsNothing);
+
+      await openFrequencySheet(tester);
 
       for (final hours in [24, 12, 6, 3]) {
         expect(frequencyTile(hours), findsOneWidget);
       }
 
-      expect(find.text('Custom frequency is a Pro feature.'), findsNothing);
+      await closeFrequencySheet(tester);
     });
 
     testWidgets('Pro selects 12 hours by default', (tester) async {
       await openSettings(tester);
       await toggleMembership(tester);
 
-      expectSelected(tester, 12);
-
-      for (final hours in [24, 6, 3]) {
-        final tile = tester.widget<ListTile>(frequencyTile(hours));
-
-        expect(tile.selected, isFalse);
-      }
+      await expectSelected(tester, 12);
     });
 
     testWidgets('all four frequency choices persist', (tester) async {
@@ -106,8 +154,7 @@ void main() {
 
       for (final interval in WordRotationInterval.values) {
         await selectFrequency(tester, interval.hours);
-
-        expectSelected(tester, interval.hours);
+        await expectSelected(tester, interval.hours);
 
         expect(await WordRotationPreferences.loadPreferred(), interval);
       }
@@ -117,12 +164,10 @@ void main() {
       await openSettings(tester);
       await toggleMembership(tester);
       await selectFrequency(tester, 3);
-
       await toggleMembership(tester);
 
       expect(entitlement.isPro, isFalse);
-      expect(find.text('Every 24 hours'), findsOneWidget);
-      expect(find.text('Every 3 hours'), findsNothing);
+      expectFreeLocked();
 
       expect(
         await WordRotationPreferences.loadEffective(isPro: entitlement.isPro),
@@ -137,11 +182,12 @@ void main() {
 
       await toggleMembership(tester);
       expect(entitlement.isPro, isFalse);
+      expectFreeLocked();
 
       await toggleMembership(tester);
       expect(entitlement.isPro, isTrue);
 
-      expectSelected(tester, 6);
+      await expectSelected(tester, 6);
     });
 
     testWidgets('recreating Settings retains selected frequency', (
@@ -155,10 +201,9 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.pumpWidget(const MaterialApp(home: SettingsScreen()));
-
       await tester.pumpAndSettle();
 
-      expectSelected(tester, 3);
+      await expectSelected(tester, 3);
     });
 
     testWidgets('saved preference cannot unlock Free options', (tester) async {
@@ -169,10 +214,38 @@ void main() {
       await openSettings(tester);
 
       expect(entitlement.isPro, isFalse);
-      expect(find.text('Every 24 hours'), findsOneWidget);
-      expect(find.text('Every 3 hours'), findsNothing);
+      expectFreeLocked();
+    });
 
-      expect(find.text('Custom frequency is a Pro feature.'), findsOneWidget);
+    testWidgets('locked Free frequency opens Pro upgrade screen', (
+      tester,
+    ) async {
+      await openSettings(tester);
+
+      expectFreeLocked();
+
+      await tapFrequencyRow(tester);
+
+      expect(find.byType(ProUpgradeScreen), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(entitlement.isPro, isFalse);
+    });
+
+    testWidgets('dismissing selector preserves previous preference', (
+      tester,
+    ) async {
+      await openSettings(tester);
+      await toggleMembership(tester);
+      await selectFrequency(tester, 6);
+
+      final previous = await WordRotationPreferences.loadPreferred();
+
+      await openFrequencySheet(tester);
+      await closeFrequencySheet(tester);
+
+      expect(await WordRotationPreferences.loadPreferred(), previous);
+
+      await expectSelected(tester, 6);
     });
   });
 }
